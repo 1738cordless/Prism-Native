@@ -19,13 +19,13 @@
 </p>
 
 > [!IMPORTANT]
-> **Legal &amp; Anti-Piracy Notice:** Prism Native is an unofficial, independent, open-source project and is **not** affiliated with or endorsed by Nintendo. This repository and its releases contain **no** Nintendo code, encryption keys, system firmware, game ROMs, or shader libraries. Prism Native is built strictly to run **legally dumped backups of games you own**, dumped from your own console. Do not share game files, keys, built packs, or shader libraries, and do not ask where to obtain them.
+> **Legal &amp; Anti-Piracy Notice:** Prism Native is an unofficial, independent, open-source project and is **not** affiliated with or endorsed by Nintendo. This repository and its releases contain **no** Nintendo code, encryption keys, system firmware, game ROMs, or shader libraries. Prism Native is built strictly to run **legally dumped backups of games you own**, dumped from your own console. Do not share game files, keys, built packs, or shader libraries.
 
 ---
 
 ## What It Is
 
-**Prism Native** turns legally dumped backups of **Switch (`01…`)** and **Switch 2 (`04…`)** games you own into native Android runs on your phone or handheld. It is **not** a CPU emulator: the game's own ARM64 code runs directly on your device's CPU, Prism Native supplies compatible Horizon system services, graphics calls are replayed on Vulkan, and shaders are translated on-device to SPIR-V and cached for subsequent launches.
+**Prism Native** Combines the work from Cherry Native, Peanuts Native, Polar, and Eden Duo. **Prism Native** turns legally dumped backups of **Switch** and **Switch 2 (`04…`)** games you own into native Android runs on your phone or handheld. It is **not** a CPU emulator: the game's own ARM64 code runs directly on your device's CPU, Prism Native supplies compatible Horizon system services, graphics calls are replayed on Vulkan, and shaders are translated on-device to SPIR-V and cached for subsequent launches.
 
 Prism Native combines the unified Switch 1 host, on-device packer, ZeroFG frame generation, and dual-screen companion runtime from **Peanuts Native**, engine fixes and additional 64-bit profiles from **Polar**, and the dual-engine Switch 2 runtime and on-demand `LayerService` shader layer from **Cherry Native** — wrapped in a clean, controller-first console Home UI with built-in GitHub updates.
 
@@ -47,7 +47,7 @@ Prism Native combines the unified Switch 1 host, on-device packer, ZeroFG frame 
 
 | Area | Summary |
 | :--- | :--- |
-| **Brand &amp; Clean UI Assets** | Original two-half Split Prism icon (`docs/assets/prism-icon.svg`), minimal crimson banner, redesigned high-DPI dock icons (including **Prism Online**), minimal synthesized UI audio cues, and **M PLUS 2** (`OFL-1.1`) typography. |
+| **Brand &amp; Clean UI Assets** |Redisigned Prism Home Layout and In Game Menu|
 | **Switch 2 Dual-Engine Support** | Bundled `libnxhost_s2.so` + `libdmsh_xlate_s2.so` + `libdmspvopt.so` + `LayerService` on-demand shader compiler, `SW2` library badges, Switch 2 filters, per-game Switch 2 render settings, and separate Gen 1 / Gen 2 folder setup. |
 | **Peanuts Native 0.2.3 &amp; ZeroFG 1.3.0** | ZeroFG 1.3.0 frame generation, modular NVN replay refactor, Turnip `VkDriverId 18` detection, fullscreen companion display, collection save fixes, and improved controller/dialog focus handling. |
 | **Polar Engine Fixes &amp; Profiles** | Five Hagi guest Vulkan SPIR-V patchers, Galaxy 1/2 audio watchdog &amp; Vulkan 1.1 floor, primitive restart index rewrite, and 38 additional 64-bit Switch 1 profiles (221 → 259). |
