@@ -1,0 +1,44 @@
+# Game profile of Lovers in a Dangerous Spacetime (Switch, update 1.0.3 = v196608)
+# Format: see dm/games/README.md
+# PEANUTS: a Peanuts Native profile (Banana Native has none for this title); whole file Peanuts' own
+# Unity 5.5.0p1 (IL2CPP) with FMOD, SDK 1.6.0, NVN; stripped Shader objects across Data/*.assets and Data/Resources (unityfs.py SHADER_5_5) plus 4 GLSLC outputs in main.
+
+# ---- Identity ----
+title_id	0100230005A52000
+program_id	0100230005A52000
+
+# ---- App ----
+name	Lovers in a Dangerous Spacetime
+ipa	LoversInADangerousSpacetime.ipa
+app_category	public.app-category.action-games
+
+# ---- Versions ----
+build	v196608	1.0.3	main=26afe49089aaf4488d3cbd476d84081b	subsdk0=7759402990738748f119e6b038c8c4d0	subsdk1=ea61d2f28b8d78ebd911134a2a6ff45a	subsdk2=dfd767c4e5e8e681b329a71b0d80712c	subsdk3=c0eb98ae81e293d258ad171a246ddabe	subsdk4=0966d164d8fe502943fb44a0163ba8f5	sdk=96f688a953f4f50d9eb17bb0cd5976aa
+package	v196608
+shader_versions	v196608
+
+# ---- Files ----
+# every module main imports from (SDK 1.6.0 splits nnDisplay, libcurl, NVN, movie and swkbd into subsdk0–subsdk4)
+modules	main subsdk0 subsdk1 subsdk2 subsdk3 subsdk4 sdk
+romfs_marker	Data/globalgamemanagers
+zip_store	.assets:.bank:.dat:.png:.resource:.metallib
+
+# ---- Memory ----
+# main sets a heap of at most the pool − 64 MB: a 3328 MB heap region
+mem_reserve	0x100000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+# the NPDM declares 0 MB of system resource: IsVirtualAddressMemoryEnabled is false, as on Horizon
+sys_resource	0x0
+
+# ---- Graphics ----
+fps_limit	60
+fps_limit_max	120
+
+# ---- Input ----
+pad_layout	full
+
+# ---- Shader split ----
+shader_groups	/Data/=data
+shader_note	Lovers in a Dangerous Spacetime shaders

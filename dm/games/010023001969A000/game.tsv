@@ -1,0 +1,19 @@
+title_id	010023001969A000
+program_id	010023001969A000
+name	Session: Skate Sim
+ipa	SessionSkateSim.ipa
+app_category	public.app-category.games
+pad_layout	full
+build	v327680	1.1.4	main=f327ffd8c2e85895f8d05990ec9935b4	subsdk0=c781dd63daf0ddcdb9975da50a198f93	sdk=2aef2cffb104ee7c9e212fd2f4c731e9
+package	v327680
+shader_versions	v327680
+modules	main subsdk0 sdk
+romfs_marker	Manifest_DebugFiles_Switch.txt
+zip_store	.pak:.assets:.ress:.resource:.szs:.bfstm:.bfsar:.bank:.ipk:.mp4
+mem_reserve	0x1028000000
+mem_alias	0x1000000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x10000
+shader_groups	ShaderArchive-Global-=global ShaderArchive-=game /SessionGame/=game /Engine/=engine
+shader_note	Session shaders

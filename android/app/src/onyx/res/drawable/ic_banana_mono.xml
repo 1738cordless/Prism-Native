@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome Onyx Native Switch-inspired emblem -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M49.5,27 H40 C32.8,27 27,32.8 27,40 V68 C27,75.2 32.8,81 40,81 H49.5 C50.9,81 52,79.9 52,78.5 V29.5 C52,28.1 50.9,27 49.5,27 Z M39.5,48.5 A5,5 0 1,1 39.5,38.5 A5,5 0 1,1 39.5,48.5 Z" />
+
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M58.5,27 H68 C75.2,27 81,32.8 81,40 V68 C81,75.2 75.2,81 68,81 H58.5 C57.1,81 56,79.9 56,78.5 V29.5 C56,28.1 57.1,27 58.5,27 Z M61,32.5 V75.5 H68 C72.1,75.5 75.5,72.1 75.5,68 V40 C75.5,35.9 72.1,32.5 68,32.5 H61 Z" />
+
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M68.5,63.5 A5,5 0 1,0 68.5,53.5 A5,5 0 1,0 68.5,63.5 Z" />
+</vector>

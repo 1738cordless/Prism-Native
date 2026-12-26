@@ -1,0 +1,47 @@
+# PEANUTS: The Rogue Prince of Persia 1.1.0 (v262144) Android profile (SDK 20.5.29, Unity IL2CPP, FMOD).
+
+# ---- Identity ----
+title_id	01008D9022462000
+program_id	01008D9022462000
+
+# ---- App ----
+name	The Rogue Prince of Persia
+ipa	RoguePrinceOfPersia.ipa
+app_category	public.app-category.games
+
+# ---- Graphics & Frame Pacing ----
+# Handheld 720p default keeps Adreno 650 / mid-range handhelds locked at 60 fps in dense combat areas (docked 1080p hits 40 ms GPU frames)
+op_mode	handheld
+depth_mode	zero
+present_interval	display
+draw_barriers	game
+tex_soft	on
+low_ram_place_part_mb	256
+low_ram_img_cache_max_mb	1024
+fps_limit	60
+fps_limit_max	120
+fps_limit_present	1
+
+# ---- Versions ----
+build	v262144	1.1.0	main=292cbdeb9e2b141bec2ddd8504c747b1	subsdk0=1e59dde5383b9cfb60f3e67e92add78b	sdk=a5813da32d12ef17099152ca79c9b24d
+package	v262144
+shader_versions	v262144
+
+# ---- Files ----
+# every module main imports from
+modules	main subsdk0 sdk
+romfs_marker	Data/globalgamemanagers
+zip_store	.assets:.bank:.bin:.bundle:.dat:.nro:.ress:.metallib
+
+# ---- Memory ----
+# the NPDM declares 16 MB of system resource (virtual address memory) and main never sets a heap: a 5 GB block with a 4.375 GB alias region, where the game maps its memory itself
+mem_reserve	0x140000000
+mem_alias	0x118000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+# the NPDM declares 16 MB of system resource
+sys_resource	0x1000000
+
+# ---- Shader split ----
+shader_groups	/Data/=data /.nrr/=nrr /Plugins/=plugins
+shader_note	The Rogue Prince of Persia 1.1.0 shaders

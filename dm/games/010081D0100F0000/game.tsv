@@ -1,0 +1,46 @@
+# PEANUTS: Rhythm of the Gods (Unreal Engine 4, 64-bit NVN, SDK 8.3.0) Android profile.
+
+# ---- Identity ----
+title_id	010081D0100F0000
+program_id	010081D0100F0000
+
+# ---- App ----
+name	Rhythm of the Gods
+ipa	RhythmOfTheGods.ipa
+app_category	public.app-category.music-games
+
+# ---- Versions ----
+build	v262144	0.1	main=1b7057823099e2ab4f25e47395c45f2c	subsdk0=5a7ada8dd7447c10aa244944f64d0aff	sdk=ad3fdfbd62a5f4b082d385ffe420d440
+package	v262144
+shader_versions	v262144
+
+# ---- Files ----
+modules	main subsdk0 sdk
+romfs_marker	RhythmOfTheGods/Content/Paks/RhythmOfTheGods-Switch.pak
+zip_store	.pak:.ttf:.usm:.metallib
+
+# ---- Graphics ----
+depth_mode	zero
+fps_target	60
+tex_dyn_slots	on
+ue_texture_pool	600
+low_ram_place_part_mb	256
+low_ram_img_cache_max_mb	1024
+option	DM_VK_NO_OCCLUSION	Occlusion culling fix	Counts every object as visible so geometry stops vanishing or flickering on Turnip. Restart the game to apply.	restart
+recommend	driver.id=18	option.DM_VK_NO_OCCLUSION=on
+
+# ---- Memory ----
+# NPDM declares 80 MiB system resource (offset 0x14 = 0x5000000), so IsVirtualAddressMemoryEnabled is true; 110.8 MiB loaded NSOs.
+sys_resource	0x5000000
+mem_reserve	0x140000000
+mem_alias	0xC8000000
+mem_stack	0x10000000
+mem_used	0x7000000
+app_pool	0xCD500000
+
+# ---- Input ----
+pad_layout	full
+
+# ---- Shader split ----
+shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
+shader_note	Rhythm of the Gods shaders

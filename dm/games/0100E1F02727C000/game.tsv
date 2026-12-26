@@ -1,0 +1,19 @@
+title_id	0100E1F02727C000
+program_id	0100E1F02727C000
+name	Talespinner
+ipa	Talespinner.ipa
+app_category	public.app-category.games
+pad_layout	full
+build	v131072	1.0.12	main=e39bcfd4f77b9191f6cf51a78bbed4de	subsdk0=99e21f98a397434b534c1459fc38a2b8	sdk=bc204aae7319bab274894f1cc3f5da92
+package	v131072
+shader_versions	v131072
+modules	main subsdk0 sdk
+romfs_marker	Data/RuntimeInitializeOnLoads.json
+zip_store	.pak:.assets:.ress:.resource:.szs:.bfstm:.bfsar:.bank:.ipk:.mp4
+mem_reserve	0x428000000
+mem_alias	0x400000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x100000
+shader_groups	/Data/=data
+shader_note	Talespinner shaders

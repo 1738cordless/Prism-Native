@@ -1,0 +1,47 @@
+# PEANUTS: Chronos: Before the Ashes 1.0.0 (Unreal Engine 4, 64-bit NVN, SDK 9.3.0) Android profile.
+
+# ---- Identity ----
+title_id	010076B01196C000
+program_id	010076B01196C000
+
+# ---- App ----
+name	Chronos: Before the Ashes
+ipa	ChronosBeforeTheAshes.ipa
+app_category	public.app-category.action-games
+
+# ---- Versions ----
+build	v0	1.0.0	main=fa302ad3e2cca94b43fe86c9f3d42a81	subsdk0=7040311f0662e3519cf01fdaca364112	sdk=230994acc1eb0f13878dd155361beff3
+package	v0
+shader_versions	v0
+
+# ---- Files ----
+modules	main subsdk0 sdk
+romfs_marker	Chronos/Content/Paks/Chronos-Switch.pak
+zip_store	.pak:.ttf:.usm:.metallib
+
+# ---- Graphics ----
+depth_mode	zero
+fps_target	30
+thermal_cap	1
+tex_dyn_slots	on
+ue_texture_pool	800
+low_ram_place_part_mb	256
+low_ram_img_cache_max_mb	1024
+option	DM_VK_NO_OCCLUSION	Occlusion culling fix	Counts every object as visible so geometry stops vanishing or flickering on Turnip. Restart the game to apply.	restart
+recommend	driver.id=18	option.DM_VK_NO_OCCLUSION=on
+
+# ---- Memory ----
+# NPDM declares 16 MiB system resource (offset 0x14 = 0x1000000), so IsVirtualAddressMemoryEnabled is true; 111.5 MiB loaded NSOs.
+sys_resource	0x1000000
+mem_reserve	0x140000000
+mem_alias	0xC8000000
+mem_stack	0x10000000
+mem_used	0x7100000
+app_pool	0xCD500000
+
+# ---- Input ----
+pad_layout	full
+
+# ---- Shader split ----
+shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
+shader_note	Chronos: Before the Ashes 1.0.0 shaders

@@ -1,0 +1,372 @@
+package dev.onyx.ui;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import dev.peanuts.ui.Haptics;
+import dev.peanuts.ui.PUi;
+
+/**
+ * Organized Appearance settings rows (Home interface, Theme style, Accent color, Color mode,
+ * Background pattern, Cover style, Focus indicator, Grid density, Controller hints),
+ * placed into Settings › Appearance by SettingsSections.
+ */
+public final class AppearanceSettings {
+    private AppearanceSettings() {}
+
+    public static void add(Activity a, LinearLayout card) {
+        PUi.Setting layoutRow = new PUi.Setting(a, "", "Home interface", null)
+                .value(OnyxTheme.homeLayout(a).label + " · " + OnyxTheme.homeLayout(a).summary)
+                .chevron(a);
+        layoutRow.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> pickHomeLayout(a)));
+        card.addView(layoutRow.view);
+
+        PUi.Setting styleRow = new PUi.Setting(a, "", "Theme style", null)
+                .value(OnyxTheme.style(a).label + " · " + OnyxTheme.style(a).summary)
+                .chevron(a);
+        styleRow.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> pickStyle(a)));
+        card.addView(styleRow.view);
+
+        PUi.Setting accentRow = new PUi.Setting(a, "", "Accent color", null)
+                .value(OnyxTheme.accent(a).label)
+                .chevron(a);
+        accentRow.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> pickAccent(a)));
+        card.addView(accentRow.view);
+
+        PUi.Setting modeRow = new PUi.Setting(a, "", "Color mode", null)
+                .value(OnyxTheme.mode(a).label)
+                .chevron(a);
+        modeRow.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> pickMode(a)));
+        card.addView(modeRow.view);
+
+        PUi.Setting patternRow = new PUi.Setting(a, "", "Background pattern", null)
+                .value(OnyxTheme.pattern(a).label)
+                .chevron(a);
+        patternRow.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> pickPattern(a)));
+        card.addView(patternRow.view);
+
+        PUi.Setting coverRow = new PUi.Setting(a, "", "Cover style", null)
+                .value(OnyxTheme.coverLook(a).label)
+                .chevron(a);
+        coverRow.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> pickCover(a)));
+        card.addView(coverRow.view);
+
+        PUi.Setting focusRow = new PUi.Setting(a, "", "Focus indicator", null)
+                .value(OnyxTheme.focusLook(a).label)
+                .chevron(a);
+        focusRow.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> pickFocus(a)));
+        card.addView(focusRow.view);
+
+        PUi.Setting densityRow = new PUi.Setting(a, "", "Grid density", null)
+                .value(OnyxTheme.density(a).label)
+                .chevron(a);
+        densityRow.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> pickDensity(a)));
+        card.addView(densityRow.view);
+
+        final PUi.Setting[] hintsHolder = new PUi.Setting[1];
+        PUi.Setting hintsRow = new PUi.Setting(a, "", "Controller hints", null)
+                .value(OnyxTheme.controllerHints(a) ? "Shown below Classic Grid while a controller is used" : "Hidden on Classic Grid")
+                .toggle(a, OnyxTheme.controllerHints(a), (b, on) -> {
+                    OnyxTheme.controllerHints(a, on);
+                    if (hintsHolder[0] != null) hintsHolder[0].value(on ? "Shown below Classic Grid while a controller is used" : "Hidden on Classic Grid");
+                });
+        hintsHolder[0] = hintsRow;
+        card.addView(hintsRow.view);
+
+        final PUi.Setting[] muteHolder = new PUi.Setting[1];
+        PUi.Setting muteRow = new PUi.Setting(a, "", "Mute UI sounds", null)
+                .value(OnyxTheme.muteUiSounds(a) ? "Menu navigation, click, back, and startup sounds are muted" : "Switch menu sounds play gently while navigating")
+                .toggle(a, OnyxTheme.muteUiSounds(a), (b, on) -> {
+                    OnyxTheme.muteUiSounds(a, on);
+                    if (muteHolder[0] != null) muteHolder[0].value(on ? "Menu navigation, click, back, and startup sounds are muted" : "Switch menu sounds play gently while navigating");
+                });
+        muteHolder[0] = muteRow;
+        card.addView(muteRow.view);
+
+        final PUi.Setting[] volHolder = new PUi.Setting[1];
+        PUi.Setting volRow = new PUi.Setting(a, "", "UI sound volume", null)
+                .value(OnyxTheme.uiSoundVolume(a) + "%")
+                .chevron(a);
+        volRow.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> pickUiVolume(a, volHolder[0])));
+        volHolder[0] = volRow;
+        card.addView(volRow.view);
+
+        final PUi.Setting[] battHolder = new PUi.Setting[1];
+        PUi.Setting battRow = new PUi.Setting(a, "", "Console battery (%)", null)
+                .value(OnyxTheme.showBatteryPct(a) ? "Shows numeric battery percentage beside the battery icon" : "Shows battery icon only")
+                .toggle(a, OnyxTheme.showBatteryPct(a), (b, on) -> {
+                    OnyxTheme.showBatteryPct(a, on);
+                    if (battHolder[0] != null) battHolder[0].value(on ? "Shows numeric battery percentage beside the battery icon" : "Shows battery icon only");
+                });
+        battHolder[0] = battRow;
+        card.addView(battRow.view);
+
+        final PUi.Setting[] clockHolder = new PUi.Setting[1];
+        PUi.Setting clockRow = new PUi.Setting(a, "", "24-hour clock", null)
+                .value(OnyxTheme.clock24Hour(a) ? "Top-right clock uses 24-hour time (14:30)" : "Top-right clock uses 12-hour time (2:30 PM)")
+                .toggle(a, OnyxTheme.clock24Hour(a), (b, on) -> {
+                    OnyxTheme.clock24Hour(a, on);
+                    if (clockHolder[0] != null) clockHolder[0].value(on ? "Top-right clock uses 24-hour time (14:30)" : "Top-right clock uses 12-hour time (2:30 PM)");
+                });
+        clockHolder[0] = clockRow;
+        card.addView(clockRow.view);
+    }
+
+    private static void pickUiVolume(Activity a, PUi.Setting row) {
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = PUi.dp(a, 18);
+        box.setPadding(pad, pad, pad, PUi.dp(a, 8));
+        int cur = OnyxTheme.uiSoundVolume(a);
+        TextView lbl = PUi.text(a, cur == 0 ? "Muted (0%)" : cur + "%", 18, dev.nxnative.android.R.color.bn_text, 700);
+        lbl.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.addView(lbl, PUi.fill());
+        android.widget.SeekBar bar = new android.widget.SeekBar(a);
+        bar.setMax(100);
+        bar.setProgress(cur);
+        bar.setKeyProgressIncrement(10);
+        final long[] lastPreviewMs = {0L};
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar s, int p, boolean fromUser) {
+                lbl.setText(p == 0 ? "Muted (0%)" : p + "%");
+                if (fromUser) {
+                    if (p > 0 && OnyxTheme.muteUiSounds(a)) OnyxTheme.muteUiSounds(a, false);
+                    OnyxTheme.uiSoundVolume(a, p);
+                    if (row != null) row.value(p + "%");
+                    long now = android.os.SystemClock.uptimeMillis();
+                    if (p > 0 && now - lastPreviewMs[0] >= 110) {
+                        lastPreviewMs[0] = now;
+                        OnyxSounds.playNav(a);
+                    }
+                }
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar s) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar s) { OnyxSounds.playClick(a); }
+        });
+        PUi.add(box, bar, 14);
+        AlertDialog d = PUi.sheet(a, "UI sound volume", box)
+                .setPositiveButton("Done", (x, w) -> OnyxSounds.playClick(a))
+                .create();
+        OnyxTheme.styleDialog(d);
+        d.show();
+        bar.post(bar::requestFocus);
+    }
+
+    private static android.graphics.drawable.Drawable focusForeground(Activity a, float radiusDp) {
+        android.graphics.drawable.StateListDrawable sld = new android.graphics.drawable.StateListDrawable();
+        sld.addState(new int[]{android.R.attr.state_focused}, OnyxDrawables.focusFrame(a, radiusDp));
+        sld.addState(new int[]{}, new android.graphics.drawable.ColorDrawable(0));
+        return sld;
+    }
+
+    private static void apply(Activity a) {
+        a.recreate();
+    }
+
+    private static void pickHomeLayout(Activity a) {
+        OnyxTheme.HomeLayout[] all = OnyxTheme.HomeLayout.values();
+        String[] labels = new String[all.length];
+        int sel = 0;
+        OnyxTheme.HomeLayout cur = OnyxTheme.homeLayout(a);
+        for (int i = 0; i < all.length; i++) { labels[i] = all[i].label + " — " + all[i].summary; if (all[i] == cur) sel = i; }
+        AlertDialog d = new AlertDialog.Builder(a).setTitle("Home interface")
+                .setSingleChoiceItems(labels, sel, (dlg, w) -> {
+                    dlg.dismiss();
+                    if (all[w] != cur) { OnyxTheme.homeLayout(a, all[w]); apply(a); }
+                })
+                .setNegativeButton("Cancel", null).show();
+        OnyxTheme.styleDialog(d);
+    }
+
+    private static View styleSwatch(Activity a, OnyxTheme.Style s) {
+        boolean d = OnyxTheme.dark(a);
+        int ac = OnyxTheme.accentColor(a);
+        boolean oled = s == OnyxTheme.Style.OLED;
+        int bg = oled ? (d ? 0xFF000000 : 0xFFFFFFFF) : (d ? 0xFF2D2D2D : 0xFFEBEBEB);
+        int card = oled ? (d ? 0xFF0B0E14 : 0xFFF8FAFC) : (d ? 0xFF383838 : 0xFFFFFFFF);
+        int stroke = oled ? (d ? 0xFF334155 : 0xFFCBD5E1) : (d ? 0xFF555555 : 0xFFC8C8C8);
+
+        GradientDrawable outer = new GradientDrawable();
+        outer.setColor(bg);
+        outer.setCornerRadius(PUi.dp(a, 8));
+        outer.setStroke(PUi.dp(a, 1), OnyxTheme.stroke(a));
+
+        GradientDrawable inner = new GradientDrawable();
+        inner.setColor(card);
+        inner.setCornerRadius(PUi.dp(a, 4));
+        inner.setStroke(PUi.dp(a, 1.25f), stroke);
+
+        GradientDrawable pill = new GradientDrawable();
+        pill.setColor(ac);
+        pill.setCornerRadius(PUi.dp(a, 3));
+
+        LayerDrawable layers = new LayerDrawable(new android.graphics.drawable.Drawable[]{outer, inner, pill});
+        layers.setLayerInset(1, PUi.dp(a, 6), PUi.dp(a, 6), PUi.dp(a, 6), PUi.dp(a, 6));
+        layers.setLayerInset(2, PUi.dp(a, 12), PUi.dp(a, 14), PUi.dp(a, 12), PUi.dp(a, 14));
+
+        View sw = new View(a);
+        sw.setBackground(layers);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(PUi.dp(a, 52), PUi.dp(a, 38));
+        lp.setMarginEnd(PUi.dp(a, 14));
+        sw.setLayoutParams(lp);
+        return sw;
+    }
+
+    private static void pickStyle(Activity a) {
+        OnyxTheme.Style[] all = OnyxTheme.Style.values();
+        OnyxTheme.Style cur = OnyxTheme.style(a);
+        LinearLayout list = new LinearLayout(a);
+        list.setOrientation(LinearLayout.VERTICAL);
+        AlertDialog[] holder = new AlertDialog[1];
+        for (OnyxTheme.Style s : all) {
+            boolean on = s == cur;
+            LinearLayout row = PUi.row(a);
+            row.setPadding(PUi.dp(a, 12), PUi.dp(a, 10), PUi.dp(a, 12), PUi.dp(a, 10));
+            row.setDefaultFocusHighlightEnabled(false);
+            row.setClickable(true);
+            row.setFocusable(true);
+            row.setBackground(on ? OnyxDrawables.well(a, 12) : OnyxDrawables.ripple(a, new android.graphics.drawable.ColorDrawable(0), 12));
+            row.setForeground(focusForeground(a, 12));
+            row.addView(styleSwatch(a, s));
+
+            LinearLayout col = new LinearLayout(a);
+            col.setOrientation(LinearLayout.VERTICAL);
+            TextView title = PUi.text(a, s.label + (on ? "  ✓" : ""), 15,
+                    on ? dev.nxnative.android.R.color.bn_accent : dev.nxnative.android.R.color.bn_text, 700);
+            TextView sub = PUi.small(a, s.summary);
+            col.addView(title);
+            PUi.add(col, sub, 2);
+            row.addView(col, PUi.weight());
+            row.setOnClickListener(v -> {
+                Haptics.play(v, Haptics.Word.CLICK);
+                if (holder[0] != null) holder[0].dismiss();
+                if (s != cur) { OnyxTheme.style(a, s); apply(a); }
+            });
+            PUi.add(list, row, list.getChildCount() == 0 ? 0 : 8);
+        }
+        holder[0] = PUi.sheet(a, "Theme style", list).setNegativeButton("Cancel", null).show();
+    }
+
+    private static void pickAccent(Activity a) {
+        OnyxTheme.Accent[] all = OnyxTheme.Accent.values();
+        OnyxTheme.Accent cur = OnyxTheme.accent(a);
+        boolean dark = OnyxTheme.dark(a);
+        LinearLayout list = new LinearLayout(a);
+        list.setOrientation(LinearLayout.VERTICAL);
+        AlertDialog[] holder = new AlertDialog[1];
+        for (OnyxTheme.Accent ac : all) {
+            boolean on = ac == cur;
+            LinearLayout row = PUi.row(a);
+            row.setPadding(PUi.dp(a, 14), PUi.dp(a, 11), PUi.dp(a, 14), PUi.dp(a, 11));
+            row.setDefaultFocusHighlightEnabled(false);
+            row.setClickable(true);
+            row.setFocusable(true);
+            row.setBackground(on ? OnyxDrawables.well(a, 12) : OnyxDrawables.ripple(a, new android.graphics.drawable.ColorDrawable(0), 12));
+            row.setForeground(focusForeground(a, 12));
+
+            View dot = new View(a);
+            GradientDrawable dg = new GradientDrawable();
+            dg.setShape(GradientDrawable.OVAL);
+            dg.setColor(dark ? ac.darkColor : ac.lightColor);
+            dg.setStroke(PUi.dp(a, 1.5f), OnyxTheme.stroke(a));
+            dot.setBackground(dg);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(PUi.dp(a, 24), PUi.dp(a, 24));
+            dlp.setMarginEnd(PUi.dp(a, 14));
+            row.addView(dot, dlp);
+
+            TextView label = PUi.text(a, ac.label + (on ? "  ✓" : ""), 15,
+                    on ? dev.nxnative.android.R.color.bn_accent : dev.nxnative.android.R.color.bn_text, 600);
+            label.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(label, PUi.weight());
+
+            row.setOnClickListener(v -> {
+                Haptics.play(v, Haptics.Word.CLICK);
+                if (holder[0] != null) holder[0].dismiss();
+                if (ac != cur) { OnyxTheme.accent(a, ac); apply(a); }
+            });
+            PUi.add(list, row, list.getChildCount() == 0 ? 0 : 6);
+        }
+        holder[0] = PUi.sheet(a, "Accent color", list).setNegativeButton("Cancel", null).show();
+    }
+
+    private static void pickMode(Activity a) {
+        OnyxTheme.Mode[] all = OnyxTheme.Mode.values();
+        String[] labels = new String[all.length];
+        int sel = 0;
+        OnyxTheme.Mode cur = OnyxTheme.mode(a);
+        for (int i = 0; i < all.length; i++) { labels[i] = all[i].label; if (all[i] == cur) sel = i; }
+        AlertDialog d = new AlertDialog.Builder(a).setTitle("Color mode")
+                .setSingleChoiceItems(labels, sel, (dlg, w) -> {
+                    dlg.dismiss();
+                    if (all[w] != cur) { OnyxTheme.mode(a, all[w]); apply(a); }
+                })
+                .setNegativeButton("Cancel", null).show();
+        OnyxTheme.styleDialog(d);
+    }
+
+    private static void pickPattern(Activity a) {
+        OnyxTheme.Pattern[] all = OnyxTheme.Pattern.values();
+        String[] labels = new String[all.length];
+        int sel = 0;
+        OnyxTheme.Pattern cur = OnyxTheme.pattern(a);
+        for (int i = 0; i < all.length; i++) { labels[i] = all[i].label; if (all[i] == cur) sel = i; }
+        AlertDialog d = new AlertDialog.Builder(a).setTitle("Background pattern")
+                .setSingleChoiceItems(labels, sel, (dlg, w) -> {
+                    dlg.dismiss();
+                    if (all[w] != cur) { OnyxTheme.pattern(a, all[w]); apply(a); }
+                })
+                .setNegativeButton("Cancel", null).show();
+        OnyxTheme.styleDialog(d);
+    }
+
+    private static void pickCover(Activity a) {
+        OnyxTheme.CoverLook[] all = OnyxTheme.CoverLook.values();
+        String[] labels = new String[all.length];
+        int sel = 0;
+        OnyxTheme.CoverLook cur = OnyxTheme.coverLook(a);
+        for (int i = 0; i < all.length; i++) { labels[i] = all[i].label; if (all[i] == cur) sel = i; }
+        AlertDialog d = new AlertDialog.Builder(a).setTitle("Cover style")
+                .setSingleChoiceItems(labels, sel, (dlg, w) -> {
+                    dlg.dismiss();
+                    if (all[w] != cur) { OnyxTheme.coverLook(a, all[w]); apply(a); }
+                })
+                .setNegativeButton("Cancel", null).show();
+        OnyxTheme.styleDialog(d);
+    }
+
+    private static void pickFocus(Activity a) {
+        OnyxTheme.FocusLook[] all = OnyxTheme.FocusLook.values();
+        String[] labels = new String[all.length];
+        int sel = 0;
+        OnyxTheme.FocusLook cur = OnyxTheme.focusLook(a);
+        for (int i = 0; i < all.length; i++) { labels[i] = all[i].label; if (all[i] == cur) sel = i; }
+        AlertDialog d = new AlertDialog.Builder(a).setTitle("Focus indicator")
+                .setSingleChoiceItems(labels, sel, (dlg, w) -> {
+                    dlg.dismiss();
+                    if (all[w] != cur) { OnyxTheme.focusLook(a, all[w]); apply(a); }
+                })
+                .setNegativeButton("Cancel", null).show();
+        OnyxTheme.styleDialog(d);
+    }
+
+    private static void pickDensity(Activity a) {
+        OnyxTheme.Density[] all = OnyxTheme.Density.values();
+        String[] labels = new String[all.length];
+        int sel = 0;
+        OnyxTheme.Density cur = OnyxTheme.density(a);
+        for (int i = 0; i < all.length; i++) { labels[i] = all[i].label; if (all[i] == cur) sel = i; }
+        AlertDialog d = new AlertDialog.Builder(a).setTitle("Grid density")
+                .setSingleChoiceItems(labels, sel, (dlg, w) -> {
+                    dlg.dismiss();
+                    if (all[w] != cur) { OnyxTheme.density(a, all[w]); apply(a); }
+                })
+                .setNegativeButton("Cancel", null).show();
+        OnyxTheme.styleDialog(d);
+    }
+}

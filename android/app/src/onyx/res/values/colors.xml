@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Prism Native adaptive icon background: signature Switch red -->
+    <color name="ic_launcher_background">#FFE0281E</color>
+
+    <!-- Light mode defaults (also overridden dynamically by dev.onyx.ui.OnyxTheme) -->
+    <color name="bn_bg">#FFF4F6FA</color>
+    <color name="bn_card">#FFFFFFFF</color>
+    <color name="bn_card_stroke">#FFDCE2EC</color>
+    <color name="bn_tint">#FFE8EDF5</color>
+    <color name="bn_banana">#FF0284C7</color>
+    <color name="bn_banana_deep">#FF0369A1</color>
+    <color name="bn_on_banana">#FFFFFFFF</color>
+    <color name="bn_text">#FF11141A</color>
+    <color name="bn_text_2">#FF566070</color>
+    <color name="bn_accent">#FF0284C7</color>
+    <color name="bn_leaf">#FF0D9488</color>
+    <color name="bn_on_leaf">#FFFFFFFF</color>
+    <color name="bn_danger">#FFDC2626</color>
+    <color name="bn_danger_tint">#FFFEE2E2</color>
+    <color name="bn_warn_tint">#FFFEF3C7</color>
+</resources>

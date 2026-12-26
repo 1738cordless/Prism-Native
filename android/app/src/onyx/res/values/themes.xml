@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Switch Basic White light fallback; OnyxTheme.applyWindow adapts dynamically to Basic Black / Basic White / OLED -->
+    <style name="Theme.Banana" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/bn_banana</item>
+        <item name="android:colorPrimaryDark">#FFEBEBEB</item>
+        <item name="android:colorAccent">@color/bn_accent</item>
+        <item name="android:colorControlActivated">@color/bn_accent</item>
+        <item name="android:colorBackground">#FFEBEBEB</item>
+        <item name="android:windowBackground">#FFEBEBEB</item>
+        <item name="android:textColorPrimary">#FF2D2D2D</item>
+        <item name="android:textColorSecondary">#FF666666</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:alertDialogTheme">@style/Theme.Banana.Dialog</item>
+        <item name="pnBg">@color/bn_bg</item>
+        <item name="pnCard">@color/bn_card</item>
+        <item name="pnCardStroke">@color/bn_card_stroke</item>
+        <item name="pnTint">@color/bn_tint</item>
+        <item name="pnBanana">@color/bn_banana</item>
+        <item name="pnBananaDeep">@color/bn_banana_deep</item>
+        <item name="pnOnBanana">@color/bn_on_banana</item>
+        <item name="pnText">@color/bn_text</item>
+        <item name="pnText2">@color/bn_text_2</item>
+        <item name="pnAccent">@color/bn_accent</item>
+        <item name="pnLeaf">@color/bn_leaf</item>
+        <item name="pnOnLeaf">@color/bn_on_leaf</item>
+        <item name="pnDanger">@color/bn_danger</item>
+        <item name="pnDangerTint">@color/bn_danger_tint</item>
+        <item name="pnWarnTint">@color/bn_warn_tint</item>
+    </style>
+
+    <style name="Theme.Banana.Dialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/bn_accent</item>
+        <item name="android:colorControlActivated">@color/bn_accent</item>
+        <item name="android:colorBackground">#FFFFFFFF</item>
+        <item name="android:textColorPrimary">#FF2D2D2D</item>
+        <item name="android:textColorSecondary">#FF666666</item>
+        <item name="android:windowBackground">@drawable/bn_dialog_bg</item>
+        <item name="android:buttonBarButtonStyle">@style/Banana.DialogButton</item>
+    </style>
+
+    <style name="Banana.DialogButton" parent="android:Widget.Material.Button.Borderless.Colored">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+</resources>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="pnIconInk" format="color" />
+    <attr name="pnIconKernel" format="color" />
+
+    <!-- Default OLED styles (also fallback) -->
+    <style name="PeanutsIcon">
+        <item name="pnIconInk">#FFF4F6FA</item>
+        <item name="pnIconKernel">#FF38BDF8</item>
+    </style>
+    <style name="PeanutsIconQuiet" parent="PeanutsIcon">
+        <item name="pnIconInk">#FF8E97A8</item>
+    </style>
+    <style name="PeanutsIconMenu">
+        <item name="pnIconInk">#FFE8EAED</item>
+        <item name="pnIconKernel">#FF15C8D4</item>
+    </style>
+    <style name="PeanutsIconOnBanana">
+        <item name="pnIconInk">#FF04131A</item>
+        <item name="pnIconKernel">#FF04131A</item>
+    </style>
+
+    <!-- Dynamic Onyx Dark accent styles -->
+    <style name="OnyxIconDark_cyan"><item name="pnIconInk">#FFF4F6FA</item><item name="pnIconKernel">#FF38BDF8</item></style>
+    <style name="OnyxIconDark_coral"><item name="pnIconInk">#FFF4F6FA</item><item name="pnIconKernel">#FFFF5A36</item></style>
+    <style name="OnyxIconDark_mint"><item name="pnIconInk">#FFF4F6FA</item><item name="pnIconKernel">#FF2EE59D</item></style>
+    <style name="OnyxIconDark_violet"><item name="pnIconInk">#FFF4F6FA</item><item name="pnIconKernel">#FFA78BFA</item></style>
+    <style name="OnyxIconDark_amber"><item name="pnIconInk">#FFF4F6FA</item><item name="pnIconKernel">#FFF59E0B</item></style>
+    <style name="OnyxIconDark_mono"><item name="pnIconInk">#FFF4F6FA</item><item name="pnIconKernel">#FFFFFFFF</item></style>
+    <style name="OnyxIconDark_cobalt"><item name="pnIconInk">#FFF4F6FA</item><item name="pnIconKernel">#FF38A1FF</item></style>
+    <style name="OnyxIconDark_emerald"><item name="pnIconInk">#FFF4F6FA</item><item name="pnIconKernel">#FF2EE59D</item></style>
+    <style name="OnyxIconDark_alabaster"><item name="pnIconInk">#FFF4F6FA</item><item name="pnIconKernel">#FFF4F4F5</item></style>
+
+    <style name="OnyxIconQuietDark_cyan"><item name="pnIconInk">#FF8E97A8</item><item name="pnIconKernel">#FF38BDF8</item></style>
+    <style name="OnyxIconQuietDark_coral"><item name="pnIconInk">#FF8E97A8</item><item name="pnIconKernel">#FFFF5A36</item></style>
+    <style name="OnyxIconQuietDark_mint"><item name="pnIconInk">#FF8E97A8</item><item name="pnIconKernel">#FF2EE59D</item></style>
+    <style name="OnyxIconQuietDark_violet"><item name="pnIconInk">#FF8E97A8</item><item name="pnIconKernel">#FFA78BFA</item></style>
+    <style name="OnyxIconQuietDark_amber"><item name="pnIconInk">#FF8E97A8</item><item name="pnIconKernel">#FFF59E0B</item></style>
+    <style name="OnyxIconQuietDark_mono"><item name="pnIconInk">#FF8E97A8</item><item name="pnIconKernel">#FFFFFFFF</item></style>
+    <style name="OnyxIconQuietDark_cobalt"><item name="pnIconInk">#FF8E97A8</item><item name="pnIconKernel">#FF38A1FF</item></style>
+    <style name="OnyxIconQuietDark_emerald"><item name="pnIconInk">#FF8E97A8</item><item name="pnIconKernel">#FF2EE59D</item></style>
+    <style name="OnyxIconQuietDark_alabaster"><item name="pnIconInk">#FF8E97A8</item><item name="pnIconKernel">#FFF4F4F5</item></style>
+
+    <!-- Dynamic Onyx Light accent styles -->
+    <style name="OnyxIconLight_cyan"><item name="pnIconInk">#FF11141A</item><item name="pnIconKernel">#FF007FA3</item></style>
+    <style name="OnyxIconLight_coral"><item name="pnIconInk">#FF11141A</item><item name="pnIconKernel">#FFD92D3A</item></style>
+    <style name="OnyxIconLight_mint"><item name="pnIconInk">#FF11141A</item><item name="pnIconKernel">#FF047857</item></style>
+    <style name="OnyxIconLight_violet"><item name="pnIconInk">#FF11141A</item><item name="pnIconKernel">#FF6D28D9</item></style>
+    <style name="OnyxIconLight_amber"><item name="pnIconInk">#FF11141A</item><item name="pnIconKernel">#FFB45309</item></style>
+    <style name="OnyxIconLight_mono"><item name="pnIconInk">#FF11141A</item><item name="pnIconKernel">#FF14161A</item></style>
+    <style name="OnyxIconLight_cobalt"><item name="pnIconInk">#FF11141A</item><item name="pnIconKernel">#FF1D4ED8</item></style>
+    <style name="OnyxIconLight_emerald"><item name="pnIconInk">#FF11141A</item><item name="pnIconKernel">#FF047857</item></style>
+    <style name="OnyxIconLight_alabaster"><item name="pnIconInk">#FF11141A</item><item name="pnIconKernel">#FF18181B</item></style>
+
+    <style name="OnyxIconQuietLight_cyan"><item name="pnIconInk">#FF566070</item><item name="pnIconKernel">#FF007FA3</item></style>
+    <style name="OnyxIconQuietLight_coral"><item name="pnIconInk">#FF566070</item><item name="pnIconKernel">#FFD92D3A</item></style>
+    <style name="OnyxIconQuietLight_mint"><item name="pnIconInk">#FF566070</item><item name="pnIconKernel">#FF047857</item></style>
+    <style name="OnyxIconQuietLight_violet"><item name="pnIconInk">#FF566070</item><item name="pnIconKernel">#FF6D28D9</item></style>
+    <style name="OnyxIconQuietLight_amber"><item name="pnIconInk">#FF566070</item><item name="pnIconKernel">#FFB45309</item></style>
+    <style name="OnyxIconQuietLight_mono"><item name="pnIconInk">#FF566070</item><item name="pnIconKernel">#FF14161A</item></style>
+    <style name="OnyxIconQuietLight_cobalt"><item name="pnIconInk">#FF566070</item><item name="pnIconKernel">#FF1D4ED8</item></style>
+    <style name="OnyxIconQuietLight_emerald"><item name="pnIconInk">#FF566070</item><item name="pnIconKernel">#FF047857</item></style>
+    <style name="OnyxIconQuietLight_alabaster"><item name="pnIconInk">#FF566070</item><item name="pnIconKernel">#FF18181B</item></style>
+
+    <style name="OnyxIconOnAccentDark"><item name="pnIconInk">#FF04131A</item><item name="pnIconKernel">#FF04131A</item></style>
+    <style name="OnyxIconOnAccentLight"><item name="pnIconInk">#FFFFFFFF</item><item name="pnIconKernel">#FFFFFFFF</item></style>
+
+    <style name="PeanutsDrawer">
+        <item name="android:windowEnterAnimation">@anim/peanuts_drawer_in</item>
+        <item name="android:windowExitAnimation">@anim/peanuts_drawer_out</item>
+    </style>
+    <style name="PeanutsDrawerReduced">
+        <item name="android:windowEnterAnimation">@anim/peanuts_fade_in</item>
+        <item name="android:windowExitAnimation">@anim/peanuts_fade_out</item>
+    </style>
+</resources>

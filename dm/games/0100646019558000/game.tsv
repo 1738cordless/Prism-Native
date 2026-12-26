@@ -1,0 +1,19 @@
+title_id	0100646019558000
+program_id	0100646019558000
+name	Midnight Fight Express
+ipa	MidnightFightExpress.ipa
+app_category	public.app-category.games
+pad_layout	full
+build	v0	1.0	main=cb81c63c4fddf454b7d639fe2acb64bc	subsdk0=c781dd63daf0ddcdb9975da50a198f93	sdk=2aef2cffb104ee7c9e212fd2f4c731e9
+package	v0
+shader_versions	v0
+modules	main subsdk0 sdk
+romfs_marker	Data/RuntimeInitializeOnLoads.json
+zip_store	.pak:.assets:.ress:.resource:.szs:.bfstm:.bfsar:.bank:.ipk:.mp4
+mem_reserve	0x428000000
+mem_alias	0x400000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x100000
+shader_groups	/Data/=data
+shader_note	Midnight Fight Express shaders

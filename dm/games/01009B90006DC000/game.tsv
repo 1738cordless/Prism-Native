@@ -1,0 +1,22 @@
+title_id	01009B90006DC000
+program_id	01009B90006DC000
+name	Super Mario Maker 2
+ipa	SuperMarioMaker2.ipa
+app_category	public.app-category.games
+pad_layout	full
+build	v458752	3.0.3	main=c2dc405ac414c37c8b1c50219c7a0f0c	sdk=fcf93a41b08c5193a1410d262602dc62
+package	v458752
+shader_versions	v458752
+modules	main sdk
+romfs_marker	Bake/3W_DV_airship.szs
+zip_store	.pak:.assets:.ress:.resource:.szs:.bfstm:.bfsar:.bank:.ipk:.mp4
+mem_reserve	0x100000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x100000
+shader_groups	/=root
+shader_note	Super Mario Maker 2 shaders
+render_cond	on
+option	DM_VK_FS_NAN_GUARD	Bloom flash fix	Guards fragment colour outputs against NaN so 3D World courses do not flash white or rainbow bloom off Mario. Restart the game to apply.	restart
+recommend	any	option.DM_VK_FS_NAN_GUARD=on

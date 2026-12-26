@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="pnSolidBase" format="color" />
+    <attr name="pnSolidAccent" format="color" />
+
+    <!-- Fallback PeanutsSolid* names (cyan default) so upstream callers never fail -->
+    <style name="PeanutsSolidRest">
+        <item name="pnSolidBase">#FF8E97A8</item>
+        <item name="pnSolidAccent">#FF38BDF8</item>
+    </style>
+    <style name="PeanutsSolidSelected">
+        <item name="pnSolidBase">#FFF4F6FA</item>
+        <item name="pnSolidAccent">#FF38BDF8</item>
+    </style>
+    <style name="PeanutsSolidMenu">
+        <item name="pnSolidBase">#FFF4F6FA</item>
+        <item name="pnSolidAccent">#FF38BDF8</item>
+    </style>
+
+    <!-- Cyan -->
+    <style name="OnyxSolidRest_cyan"><item name="pnSolidBase">#FF8E97A8</item><item name="pnSolidAccent">#FF38BDF8</item></style>
+    <style name="OnyxSolidSelected_cyan"><item name="pnSolidBase">#FFF4F6FA</item><item name="pnSolidAccent">#FF38BDF8</item></style>
+    <style name="OnyxSolidMenu_cyan"><item name="pnSolidBase">#FFF4F6FA</item><item name="pnSolidAccent">#FF38BDF8</item></style>
+
+    <!-- Coral -->
+    <style name="OnyxSolidRest_coral"><item name="pnSolidBase">#FF8E97A8</item><item name="pnSolidAccent">#FFFF5C77</item></style>
+    <style name="OnyxSolidSelected_coral"><item name="pnSolidBase">#FFF4F6FA</item><item name="pnSolidAccent">#FFFF5C77</item></style>
+    <style name="OnyxSolidMenu_coral"><item name="pnSolidBase">#FFF4F6FA</item><item name="pnSolidAccent">#FFFF5C77</item></style>
+
+    <!-- Mint -->
+    <style name="OnyxSolidRest_mint"><item name="pnSolidBase">#FF8E97A8</item><item name="pnSolidAccent">#FF34D399</item></style>
+    <style name="OnyxSolidSelected_mint"><item name="pnSolidBase">#FFF4F6FA</item><item name="pnSolidAccent">#FF34D399</item></style>
+    <style name="OnyxSolidMenu_mint"><item name="pnSolidBase">#FFF4F6FA</item><item name="pnSolidAccent">#FF34D399</item></style>
+
+    <!-- Violet -->
+    <style name="OnyxSolidRest_violet"><item name="pnSolidBase">#FF8E97A8</item><item name="pnSolidAccent">#FFA78BFA</item></style>
+    <style name="OnyxSolidSelected_violet"><item name="pnSolidBase">#FFF4F6FA</item><item name="pnSolidAccent">#FFA78BFA</item></style>
+    <style name="OnyxSolidMenu_violet"><item name="pnSolidBase">#FFF4F6FA</item><item name="pnSolidAccent">#FFA78BFA</item></style>
+
+    <!-- Amber -->
+    <style name="OnyxSolidRest_amber"><item name="pnSolidBase">#FF8E97A8</item><item name="pnSolidAccent">#FFFBBF24</item></style>
+    <style name="OnyxSolidSelected_amber"><item name="pnSolidBase">#FFF4F6FA</item><item name="pnSolidAccent">#FFFBBF24</item></style>
+    <style name="OnyxSolidMenu_amber"><item name="pnSolidBase">#FFF4F6FA</item><item name="pnSolidAccent">#FFFBBF24</item></style>
+
+    <!-- Alabaster -->
+    <style name="OnyxSolidRest_alabaster"><item name="pnSolidBase">#FF8E97A8</item><item name="pnSolidAccent">#FFE2E8F0</item></style>
+    <style name="OnyxSolidSelected_alabaster"><item name="pnSolidBase">#FFF4F6FA</item><item name="pnSolidAccent">#FFFFFFFF</item></style>
+    <style name="OnyxSolidMenu_alabaster"><item name="pnSolidBase">#FFF4F6FA</item><item name="pnSolidAccent">#FFE2E8F0</item></style>
+
+    <string name="cheats_on">Cheat list in the quick menu (Cheats tab). Cheated values are stored when the game saves</string>
+</resources>

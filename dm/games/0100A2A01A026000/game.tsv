@@ -1,0 +1,43 @@
+# PEANUTS: Forgive Me Father 1.5.4.3 (Unreal Engine 4, SDK 15.3.0, NVN) Android profile.
+
+# ---- Identity ----
+title_id	0100A2A01A026000
+program_id	0100A2A01A026000
+
+# ---- App ----
+name	Forgive Me Father
+ipa	ForgiveMeFather.ipa
+app_category	public.app-category.games
+
+# ---- Versions ----
+build	v131072	1.5.4.3	main=008f995d1a63b38393429348a49f04e0	subsdk0=34577ede441d6dddaa1af845b7869356	sdk=d5a1029a57d8cd4fdf4eacad87b0cfd0
+package	v131072
+shader_versions	v131072
+
+# ---- Files ----
+modules	main subsdk0 sdk
+romfs_marker	FMF/Content/Paks/FMF-Switch.pak
+zip_store	.pak:.ttf:.metallib
+
+# ---- Graphics ----
+depth_mode	zero
+present_interval	display
+fps_limit	60
+fps_limit_max	120
+# Unreal Engine 4's Switch device profile caps r.Streaming.PoolSize tightly, occasionally dropping top mips on zombies/assets; raising to 600 MiB keeps textures crisp while staying light on 8 GB handhelds
+ue_texture_pool	600
+
+# ---- Memory ----
+# Unreal Engine 4 on Android: FMallocBinned3 cut to host heap; 3.75 GB guest block with 3.125 GB alias region (matching DRAGON QUEST III HD-2D Remake)
+mem_reserve	0xF0000000
+mem_alias	0xC8000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x5000000
+
+# ---- Input ----
+pad_layout	full
+
+# ---- Shader split ----
+shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
+shader_note	Forgive Me Father 1.5.4.3 shaders

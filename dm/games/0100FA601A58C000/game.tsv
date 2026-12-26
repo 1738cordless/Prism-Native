@@ -1,0 +1,37 @@
+# PEANUTS: Black Skylands (Unity, 64-bit NVN) Android bring-up profile.
+
+# ---- Identity ----
+title_id	0100FA601A58C000
+program_id	0100FA601A58C000
+
+# ---- App ----
+name	Black Skylands
+ipa	BlackSkylands.ipa
+app_category	public.app-category.games
+
+# ---- Versions ----
+build	v0	1.0.3	main=c13490454ba10ae4c0456cdbf6470266	subsdk0=c781dd63daf0ddcdb9975da50a198f93	sdk=2aef2cffb104ee7c9e212fd2f4c731e9
+build	v65536	1.0.3	main=c13490454ba10ae4c0456cdbf6470266	subsdk0=c781dd63daf0ddcdb9975da50a198f93	sdk=2aef2cffb104ee7c9e212fd2f4c731e9
+build	v131072	1.0.3	main=c13490454ba10ae4c0456cdbf6470266	subsdk0=c781dd63daf0ddcdb9975da50a198f93	sdk=2aef2cffb104ee7c9e212fd2f4c731e9
+build	v196608	1.0.3	main=c13490454ba10ae4c0456cdbf6470266	subsdk0=c781dd63daf0ddcdb9975da50a198f93	sdk=2aef2cffb104ee7c9e212fd2f4c731e9
+package	v196608
+shader_versions	v196608
+
+# ---- Files ----
+modules	main subsdk0 sdk
+romfs_marker	Data/globalgamemanagers
+zip_store	.assets:.bank:.bundle:.dat:.ress:.resS:.metallib
+
+# ---- Memory ----
+sys_resource	0x1000000
+mem_reserve	0x140000000
+mem_alias	0x118000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+
+# ---- Input ----
+pad_layout	full
+
+# ---- Shader split ----
+shader_groups	/Data/=data
+shader_note	Black Skylands shaders

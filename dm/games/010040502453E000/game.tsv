@@ -1,0 +1,39 @@
+# PEANUTS: Vampire Crawlers: The Turbo Wildcard (Unity 6, 64-bit NVN, SDK 20.5.19) Android bring-up profile.
+
+# ---- Identity ----
+title_id	010040502453E000
+program_id	010040502453E000
+
+# ---- App ----
+name	Vampire Crawlers: The Turbo Wildcard
+ipa	VampireCrawlers.ipa
+app_category	public.app-category.games
+
+# ---- Versions ----
+build	v0	1.5.1	main=ee2c9ed5e1cc3e552eb21441cdbb3d1e	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v65536	1.5.1	main=ee2c9ed5e1cc3e552eb21441cdbb3d1e	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v131072	1.5.1	main=ee2c9ed5e1cc3e552eb21441cdbb3d1e	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v196608	1.5.1	main=ee2c9ed5e1cc3e552eb21441cdbb3d1e	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v262144	1.5.1	main=ee2c9ed5e1cc3e552eb21441cdbb3d1e	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v327680	1.5.1	main=ee2c9ed5e1cc3e552eb21441cdbb3d1e	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+package	v262144
+shader_versions	v262144
+
+# ---- Files ----
+modules	main subsdk0 sdk
+romfs_marker	Data/globalgamemanagers
+zip_store	.assets:.bank:.bundle:.dat:.ress:.resS:.metallib
+
+# ---- Memory ----
+sys_resource	0x1000000
+mem_reserve	0x140000000
+mem_alias	0x118000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+
+# ---- Input ----
+pad_layout	full
+
+# ---- Shader split ----
+shader_groups	/Data/=data
+shader_note	Vampire Crawlers shaders

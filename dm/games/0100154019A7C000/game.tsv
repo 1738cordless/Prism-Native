@@ -1,0 +1,52 @@
+# PEANUTS: Mortal Shell: Complete Edition 1.2.0 (Unreal Engine 4.25 Dungeonhaven, 64-bit NVN, SDK 13.3.5) Android profile.
+
+# ---- Identity ----
+title_id	0100154019A7C000
+program_id	0100154019A7C000
+
+# ---- App ----
+name	Mortal Shell: Complete Edition
+ipa	MortalShellCompleteEdition.ipa
+app_category	public.app-category.action-games
+
+# ---- Versions ----
+build	v0	1.2.0	main=6d9f6c7b79f5197ffddd18f60bbcd829	subsdk0=d0f13015e5badf2243d60a2bc9b978dd	sdk=3644a6760469451cabc99f00c540acc2
+build	v65536	1.2.0	main=6d9f6c7b79f5197ffddd18f60bbcd829	subsdk0=d0f13015e5badf2243d60a2bc9b978dd	sdk=3644a6760469451cabc99f00c540acc2
+build	v131072	1.2.0	main=6d9f6c7b79f5197ffddd18f60bbcd829	subsdk0=d0f13015e5badf2243d60a2bc9b978dd	sdk=3644a6760469451cabc99f00c540acc2
+build	v196608	1.2.0	main=6d9f6c7b79f5197ffddd18f60bbcd829	subsdk0=d0f13015e5badf2243d60a2bc9b978dd	sdk=3644a6760469451cabc99f00c540acc2
+build	v262144	1.2.0	main=6d9f6c7b79f5197ffddd18f60bbcd829	subsdk0=d0f13015e5badf2243d60a2bc9b978dd	sdk=3644a6760469451cabc99f00c540acc2
+package	v131072
+shader_versions	v131072
+
+# ---- Files ----
+modules	main subsdk0 sdk
+romfs_marker	Dungeonhaven/Content/Paks/Dungeonhaven-Switch.pak
+zip_store	.pak:.ttf:.usm:.metallib
+
+# ---- Graphics ----
+depth_mode	zero
+fps_target	30
+thermal_cap	1
+tex_dyn_slots	on
+ue_texture_pool	800
+low_ram_place_part_mb	256
+low_ram_img_cache_max_mb	1024
+option	DM_VK_NO_OCCLUSION	Occlusion culling fix	Counts every object as visible so geometry stops vanishing or flickering on Turnip. Restart the game to apply.	restart
+recommend	driver.id=18	option.DM_VK_NO_OCCLUSION=on
+
+# ---- Memory ----
+# NPDM declares 80 MiB system resource (offset 0x14 = 0x5000000), so IsVirtualAddressMemoryEnabled is true and
+# UE 4.25 SwitchPlatformMemory::StaticInit reserves a 62 GiB address region (capped cleanly by OBS_UE_REGION to Android's 16 GiB alias VA space); 136.1 MiB loaded NSOs.
+sys_resource	0x5000000
+mem_reserve	0x140000000
+mem_alias	0xC8000000
+mem_stack	0x10000000
+mem_used	0x8900000
+app_pool	0xCD500000
+
+# ---- Input ----
+pad_layout	full
+
+# ---- Shader split ----
+shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
+shader_note	Mortal Shell: Complete Edition 1.2.0 shaders

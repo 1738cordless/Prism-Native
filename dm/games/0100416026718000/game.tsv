@@ -1,0 +1,44 @@
+# PEANUTS: Wall World 2 (Unity 6, 64-bit NVN, SDK 20.5.19) Android bring-up profile.
+
+# ---- Identity ----
+title_id	0100416026718000
+program_id	0100416026718000
+
+# ---- App ----
+name	Wall World 2
+ipa	WallWorld2.ipa
+app_category	public.app-category.games
+
+# ---- Versions ----
+build	v0	1.0.9.1	main=97b544f4593db345a554f97500f4aa90	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v65536	1.0.9.1	main=97b544f4593db345a554f97500f4aa90	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v131072	1.0.9.1	main=97b544f4593db345a554f97500f4aa90	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v196608	1.0.9.1	main=97b544f4593db345a554f97500f4aa90	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v262144	1.0.9.1	main=97b544f4593db345a554f97500f4aa90	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v327680	1.0.9.1	main=97b544f4593db345a554f97500f4aa90	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v393216	1.0.9.1	main=97b544f4593db345a554f97500f4aa90	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v458752	1.0.9.1	main=97b544f4593db345a554f97500f4aa90	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v524288	1.0.9.1	main=97b544f4593db345a554f97500f4aa90	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v589824	1.0.9.1	main=97b544f4593db345a554f97500f4aa90	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+build	v655360	1.0.9.1	main=97b544f4593db345a554f97500f4aa90	subsdk0=b1b31ebc17b9417164a4f5fea049367e	sdk=8bfebccd6f5c1392597b364b9ab22a8d
+package	v589824
+shader_versions	v589824
+
+# ---- Files ----
+modules	main subsdk0 sdk
+romfs_marker	Data/globalgamemanagers
+zip_store	.assets:.bank:.bundle:.dat:.ress:.resS:.metallib
+
+# ---- Memory ----
+sys_resource	0x1000000
+mem_reserve	0x140000000
+mem_alias	0x118000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+
+# ---- Input ----
+pad_layout	full
+
+# ---- Shader split ----
+shader_groups	/Data/=data
+shader_note	Wall World 2 shaders

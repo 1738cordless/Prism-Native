@@ -1,0 +1,169 @@
+// Switch 2 dual-engine support (Asterwake 1.3.4 in ../../s2):
+// Generates dev.nxnative.android.s2.S2Config (all 53 Switch 2 profiles + chain constants)
+// and builds the single bundled Switch 2 native host (libnxhost_s2.so, libnxlaunch_s2.so, libdmspvopt.so, librewrite_scan.so).
+def s2Repo = file('../../s2')
+def s2Games = file('../../s2/android/app/gradle.properties').readLines().find { it.startsWith('nxGames=') }.substring(8).split(',').collect { it.trim() }.findAll { it }.unique()
+s2Games.each { g -> if (!new File(s2Repo, "dm/games/$g/game.tsv").isFile()) throw new GradleException("s2Games: $g has no profile (s2/dm/games/$g/game.tsv)") }
+ext.s2Games = s2Games
+
+def s2TsvRows = { String game, String key -> def t = new File(s2Repo, "dm/games/$game/game.tsv"); t.isFile() ? t.readLines('UTF-8').findAll { it.startsWith(key + '\t') }.collect { it.split('\t') } : [] }
+def s2BuildsOf = { String game -> s2TsvRows(game, 'build').collect { c -> def m = (c[1] =~ /\d+/); (m.find() ? m.group() : c[1]) + (c.size() > 2 && c[2] ==~ /\d+(\.\d+)+/ ? ' @' + c[2] : '') + ' ' + c.drop(3).join(' ') }.join(';') }
+def s2NameOf = { String game -> s2TsvRows(game, 'name').collect { it[1] }.find() ?: game }
+def s2DefineOf = { String path, String name -> def f = new File(s2Repo, path); def m = f.isFile() ? (f.text =~ /#define\s+${name}\s+"([^"]*)"/) : null; (m != null && m.find()) ? m.group(1) : 'unknown' }
+def s2LockOf = { String key -> def f = new File(s2Repo, 'dm/gfx/tools/dmsh_chain.lock'); f.isFile() ? (f.readLines('UTF-8').find { it.startsWith(key + '\t') }?.split('\t')?.getAt(1) ?: 'unknown') : 'unknown' }
+def s2Rewriter = { def m = (new File(s2Repo, 'scripts/pack_android.py').text =~ /(?m)^REWRITER = \(([^)]*)\)/); if (!m.find()) throw new GradleException('s2/scripts/pack_android.py has no REWRITER tuple'); (m.group(1) =~ /'([^']+)'/).collect { it[1] }.join(' ') }()
+
+def s2ShaderKeysOf = { String game ->
+    def f = new File(s2Repo, "dm/games/$game/shader_map.tsv"); if (!f.isFile()) return [] as Set
+    def map = f.readLines('UTF-8').findAll { it && !it.startsWith('#') && !it.startsWith('package\t') }.collect { it.split('\t') }.findAll { it.size() > 3 }.collect { it[3] } as Set
+    def seen = new File(s2Repo, "dm/games/$game/shader_seen.tsv"); if (!seen.isFile()) return map
+    def sel = seen.readLines('UTF-8').findAll { it ==~ /(?s)[0-9a-f]{16}.*/ }.collect { it.substring(0, 16) }.findAll { it in map } as Set
+    def keys = new HashSet(sel)
+    ['shader_pairs.tsv', 'pso_pairs.tsv'].each { t -> def pf = new File(s2Repo, "dm/games/$game/$t"); if (pf.isFile()) pf.eachLine('UTF-8') { l -> if (l.trim() && !l.startsWith('#')) { def c = l.trim().split(/\s+/); if (c.size() == 2 && c[0] in sel && c[1] in map) keys << c[1] } } }
+    keys
+}
+def s2ShaderTotalOf = { String game -> s2ShaderKeysOf(game).size() }
+def s2ShaderInputsOf = { String game ->
+    try { def r = providers.exec { commandLine('python3', new File(s2Repo, 'dm/gfx/tools/dmsh_chain.py').path, '--inputs'); environment('DM_GAME', game); ignoreExitValue = true }.standardOutput.asText.get().trim(); r ==~ /[0-9a-f]{12}/ ? r : 'unknown' } catch (Exception e) { 'unknown' }
+}
+def s2ReadinessRows = { String game -> def t = new File(s2Repo, "dm/games/$game/readiness.tsv"); t.isFile() ? t.readLines('UTF-8').findAll { it.trim() && !it.startsWith('#') }.collect { it.split('\t') } : [] }
+def s2ReqText = { String s -> s.replaceAll(/[\t\n\\"]/, ' ').replaceAll(/[;|]/, ',').trim() }
+def s2ReqsOf = { String game -> s2ReadinessRows(game).findAll { it.size() >= 4 && it[0] in ['required', 'degraded'] }.collect { c -> (c.take(3) + [c.drop(3).join(' ')]).collect { s2ReqText(it) }.join('|') }.join(';') }
+def s2StatusOf = { String game -> s2ReadinessRows(game).find { it.size() >= 2 && it[0] == 'status' }?.getAt(1)?.trim() ?: 'playable' }
+
+def s2RenderOf = { String game ->
+    def rc = s2TsvRows(game, 'render_cfg'); if (rc.isEmpty()) return ''
+    def kv = rc[0].drop(8).findAll { it.contains('=') }.collectEntries { def p = it.trim().split('=', 2); [(p[0]): p[1]] }
+    def rp = s2TsvRows(game, 'rt_pool').collect { r -> r.collect { it.trim() } }
+    def pool = rp.isEmpty() ? '::' : rp[0][5] + ':' + rp[0].drop(6).findAll { it ==~ /\d+=\d+x\d+/ }.join('/') + ':' + (rp[0].find { it.startsWith('out_h=') }?.substring(6) ?: '0')
+    "render:${kv['min'] ?: '720'}:${kv['original'] ?: ''}:${kv['max_render'] ?: ''}:${pool}"
+}
+def s2ResolutionOf = { String game -> !s2RenderOf(game).isEmpty() ? s2RenderOf(game) : (!s2TsvRows(game, 'window_fn').isEmpty() || !s2TsvRows(game, 'res_levels').isEmpty()) ? 'window' : s2TsvRows(game, 'graphics_scale').with { rs -> rs.isEmpty() ? '' : 'scale:' + rs.collect { c -> "${c[1].trim()}=${c[2].trim()}/${c[3].trim()}" }.join(',') } }
+def s2RomfsChecksOf = { String game -> s2TsvRows(game, 'romfs_check').findAll { it.size() >= 4 }.collect { c -> [c[1].trim(), c[2].trim(), c[3].trim().replaceAll(/[\\"]/, ' ')].join('|') }.join(';') }
+def s2GpuTsOf = { String game -> s2TsvRows(game, 'gpu_timestamps').with { rs -> rs.isEmpty() || rs[0].size() < 2 ? 'submission' : rs[0][1].trim() } }
+def s2WindowOf = { String game -> s2TsvRows(game, 'android_window').with { rs -> rs.isEmpty() || rs[0].size() < 2 ? '' : rs[0][1].trim() } }
+def s2DecoupleOf = { String game -> s2TsvRows(game, 'fps_decouple').isEmpty() ? '' : '1' }
+def s2DrsOf = { String game -> s2TsvRows(game, 'drs_ctl').isEmpty() ? '' : '1' }
+def s2FpsLimitOf = { String game -> s2TsvRows(game, 'fps_limit').with { rs -> rs.isEmpty() || rs[0].size() < 2 || rs[0][1].trim() == '0' ? '' : rs[0][1].trim() } }
+def s2DlssOf = { String game -> s2TsvRows(game, 'dlss_standin').isEmpty() ? '' : '1' }
+def s2PresentOnlyOf = { String game -> s2TsvRows(game, 'fps_limit_present').isEmpty() ? '' : '1' }
+def s2StepsOf = { String game -> (!s2TsvRows(game, 'fps_steps').isEmpty() || !s2TsvRows(game, 'fps_half_draw').isEmpty()) ? '1' : '' }
+def s2OptionsOf = { String game ->
+    s2TsvRows(game, 'option').collect { c ->
+        def env = c.size() > 1 ? c[1].trim() : ''
+        def label = c.size() > 2 ? c[2].trim() : ''
+        def desc = c.size() > 3 ? c[3].trim() : ''
+        def mode = 'restart', implies = '', needs = '', value = ''
+        if (c.size() > 4) {
+            c.drop(4).collectMany { it.trim().split(/\s+/) as List }.each { tok ->
+                if (tok == 'restart' || tok == 'live' || tok == 'settings') mode = tok
+                else if (tok.startsWith('implies=')) implies = tok.substring(8).trim()
+                else if (tok.startsWith('needs=')) needs = tok.substring(6).trim()
+                else if (tok.startsWith('value=')) value = tok.substring(6).trim()
+            }
+        }
+        ([env, label, desc, mode, implies, needs, ''] + (value ? ['value=' + value] : [])).collect { it.replaceAll(/[\t\n\\"]/, ' ').replaceAll(/[;|]/, ',').trim() }.join('|')
+    }.join(';')
+}
+def s2SceneOf = { String game ->
+    def clean = { String s -> s.replaceAll(/[\t\n\\"]/, ' ').replaceAll(/[;|]/, ',').trim() }
+    def label = { c, String name -> (c.size() > 4 ? c.drop(4).join(' ').trim() : name) ?: name }
+    def overlays = s2TsvRows(game, 'scene_scale_palette').isEmpty() ? [] : s2TsvRows(game, 'scene_scale').findAll { it.size() >= 4 }.collect { c -> [c[1].trim(), label(c, c[1].trim()), c[2].trim(), c[3].trim()].collect(clean).join('|') }
+    def args = s2TsvRows(game, 'scene_arg').findAll { it.size() >= 5 }.collect { c -> [c[1].trim(), label(c, c[1].trim()), c[2].trim(), 'arg', c[3].trim().split(/\s+/).collect { it.replace('{s}', c[2].trim()) }.join(' ')].collect(clean).join('|') }
+    (overlays + args).join(';')
+}
+def s2PresetsOf = { String game ->
+    def outs = s2TsvRows(game, 'scene_output').findAll { it.size() >= 4 && it[2].trim() ==~ /\d+x\d+/ }.collectEntries { c -> [(c[1].trim()): [c[2].trim().split('x'), c[3].trim()]] }
+    def pal = !s2TsvRows(game, 'scene_scale_palette').isEmpty()
+    s2TsvRows(game, 'res_preset').findAll { it.size() >= 4 }.collect { c ->
+        def id = c[1].trim(); def win = c[2].trim(); def t = c[3].trim(); def label = c.size() > 4 ? c.drop(4).join(' ').trim() : id
+        def m = t == 'default' ? ['default', '0'] : (t =~ /^(floor|fixed):(\d+)$/).with { it.find() ? [it.group(1), it.group(2)] : null }
+        def o = outs[win]
+        if (m == null || (m[0] != 'default' && (!pal || o == null))) return null
+        [id, label ?: id, win, m[0], m[1], o ? o[0][0] : '0', o ? o[0][1] : '0', o ? o[1] : 'open'].collect { it.replaceAll(/[\t\n\\"]/, ' ').replaceAll(/[;|]/, ',').trim() }.join('|')
+    }.findAll { it != null }.join(';')
+}
+def s2SkipLayersOf = { String game -> s2TsvRows(game, 'skip_layers').with { rs -> rs.isEmpty() || rs[0].size() < 2 ? '' : rs[0][1].trim().replaceAll(/[^0-9a-fA-F,]/, '') } }
+def s2VariantsOf = { String game -> s2TsvRows(game, 'variant').findAll { it.size() > 1 && it[1].trim() }.collect { it[1].trim() + '=' + (it.size() > 3 && it[3].trim() ? it[3].trim() : it[1].trim()) }.join(',') }
+def s2AspectsOf = { String game -> s2TsvRows(game, 'aspect').findAll { it.size() > 1 && it[1].trim() }.collect { it[1].trim() }.join(',') }
+def s2CheatsOf = { String game -> s2TsvRows(game, 'cheats').isEmpty() ? '' : '1' }
+def s2DisplayModesOf = { String game -> s2TsvRows(game, 'display_mode').findAll { it.size() >= 5 && it[1].trim() in ['handheld', 'dock'] && it[4].trim() ==~ /\d+x\d+/ }.collect { c -> "${c[1].trim()}=${c[2].trim()}/${c[3].trim()}/${c[4].trim()}" }.join(',') }
+
+// Same 58-column Profile.parse layout as build.gradle, plus column 58 = displayModes for Switch 2 Mode selector
+def s2Profiles = s2Games.collect { g ->
+    [g, s2NameOf(g).replaceAll(/[\t\n\\"]/, ' '), s2ShaderTotalOf(g), s2ShaderInputsOf(g), s2BuildsOf(g), s2ReqsOf(g), s2StatusOf(g),
+     '', '', s2ResolutionOf(g), s2RomfsChecksOf(g), s2GpuTsOf(g), s2WindowOf(g), s2DecoupleOf(g), s2DrsOf(g), s2FpsLimitOf(g), s2DlssOf(g), s2PresentOnlyOf(g), s2StepsOf(g),
+     s2TsvRows(g, 'mesh_vegetation_cut').isEmpty() ? '' : '1', s2OptionsOf(g), s2SceneOf(g), s2PresetsOf(g), s2SkipLayersOf(g), '', s2VariantsOf(g), '', '', s2AspectsOf(g), '',
+     s2CheatsOf(g), '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', s2DisplayModesOf(g)].join('\\t')
+}.join('\\n')
+
+def s2Config = tasks.register('nxS2Config') {
+    def out = layout.buildDirectory.dir('generated/s2config/java')
+    inputs.property('rows', s2Profiles)
+    outputs.dir out
+    doLast {
+        def d = new File(out.get().asFile, 'dev/nxnative/android/s2'); project.delete(out.get().asFile); d.mkdirs()
+        def rows = s2Profiles.split(java.util.regex.Pattern.quote('\\n')).collect { '"' + it + '"' }.join(',\n        ')
+        def vkAbi = s2DefineOf('dm/gfx/nvn/dmsh_chain_vk.h', 'DMSH_VK_ABI')
+        def compatFor = s2DefineOf('dm/gfx/vk_android/vka_abi_compat.h', 'VKA_ABI_COMPAT_FOR')
+        def abiCompat = compatFor == vkAbi ? s2DefineOf('dm/gfx/vk_android/vka_abi_compat.h', 'DMSH_VK_ABI_COMPAT') : ''
+        new File(d, 'S2Config.java').setText("""package dev.nxnative.android.s2;
+
+/** Generated by s2.gradle from s2/ (Switch 2 engine): the 53 Switch 2 profiles and chain versions */
+public final class S2Config {
+    private S2Config() {}
+    public static final String NX_PROFILES = String.join("\\n", new String[] {
+        ${rows}});
+    public static final String NX_DMSH_CHAIN = "${s2DefineOf('dm/gfx/nvn/dmsh_chain.h', 'DMSH_CHAIN')}";
+    public static final String NX_DMSH_VK_CHAIN = "${s2DefineOf('dm/gfx/nvn/dmsh_chain_vk.h', 'DMSH_VK_CHAIN')}";
+    public static final String NX_DMSH_VK_ABI = "${vkAbi}";
+    public static final String NX_DMSH_VK_ABI_COMPAT = "${abiCompat}";
+    public static final String NX_XLATE_SOURCE = "${s2LockOf('xlate_source')}";
+    public static final String NX_REWRITER = "${s2Rewriter}";
+}
+""", 'UTF-8')
+    }
+}
+android.sourceSets.main.java.srcDir(layout.buildDirectory.dir('generated/s2config/java'))
+tasks.named('preBuild') { dependsOn s2Config }
+
+// Build the single bundled Switch 2 native host (libnxhost_s2.so, libnxlaunch_s2.so, libdmspvopt.so, librewrite_scan.so)
+def s2Build = layout.buildDirectory.dir('s2host')
+def s2Jni = layout.buildDirectory.dir('s2jni')
+def s2Host = tasks.register('nxS2Host') {
+    outputs.upToDateWhen { false }
+    outputs.dir s2Jni
+    doLast {
+        def sdk = android.sdkDirectory, ndk = android.ndkDirectory
+        def ext = System.getProperty('os.name').startsWith('Windows') ? '.exe' : ''
+        def cmake = new File(sdk, "cmake/3.22.1/bin/cmake$ext")
+        def ninja = new File(sdk, "cmake/3.22.1/bin/ninja$ext")
+        def b = s2Build.get().asFile; b.mkdirs()
+        def run = { List a0 ->
+            List<String> a = a0.collect { it.toString() }
+            def p = new ProcessBuilder(a).directory(b).redirectErrorStream(true).start()
+            def t = p.inputStream.text
+            if (p.waitFor() != 0) throw new GradleException("S2 host: ${a.join(' ')} failed:\n" + t.readLines().takeRight(40).join('\n'))
+        }
+        if (!new File(b, 'build.ninja').isFile()) {
+            run([cmake.path, '-G', 'Ninja', "-DCMAKE_MAKE_PROGRAM=${ninja.path}",
+                 "-DCMAKE_TOOLCHAIN_FILE=${new File(ndk, 'build/cmake/android.toolchain.cmake').path}",
+                 '-DANDROID_ABI=arm64-v8a', '-DANDROID_PLATFORM=android-31', '-DCMAKE_BUILD_TYPE=RelWithDebInfo',
+                 '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON', '-DNX_SINGLE_HOST=ON', "-DNX_GAMES=${s2Games.join(',')}",
+                 '-DNX_LSFG=ON', file('../../s2/android/s2host').path])
+        }
+        run([ninja.path, 'nxhost_s2', 'nxlaunch_s2', 'dmspvopt', 'rewrite_scan'])
+        def o = new File(s2Jni.get().asFile, 'arm64-v8a'); project.delete(o); o.mkdirs()
+        def hostTag = System.getProperty('os.name').startsWith('Windows') ? 'windows-x86_64' : (System.getProperty('os.name').toLowerCase().contains('mac') ? 'darwin-x86_64' : 'linux-x86_64')
+        def strip = new File(ndk, "toolchains/llvm/prebuilt/$hostTag/bin/llvm-strip$ext")
+        ['host/libnxhost_s2.so', 'libnxlaunch_s2.so', 'dmspvopt/libdmspvopt.so', 'host/librewrite_scan.so', 'host/companion/libaw_companion.so'].each { rel ->
+            def f = new File(b, rel)
+            if (!f.isFile()) throw new GradleException("S2 host missing output: $f")
+            def dst = new File(o, f.name)
+            java.nio.file.Files.copy(f.toPath(), dst.toPath())
+            if (strip.isFile()) run([strip.path, '--strip-unneeded', dst.path])
+        }
+    }
+}
+android.sourceSets.main.jniLibs.srcDir(s2Jni)
+tasks.named('preBuild') { dependsOn s2Host }

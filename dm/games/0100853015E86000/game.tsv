@@ -1,0 +1,45 @@
+# PEANUTS: No Man's Sky (Hello Games engine, 64-bit NVN, HGPAK v2 Oodle Kraken shaders) Android profile.
+
+# ---- Identity ----
+title_id	0100853015E86000
+program_id	0100853015E86000
+
+# ---- App ----
+name	No Man's Sky
+ipa	NoMansSky.ipa
+app_category	public.app-category.games
+
+# ---- Versions ----
+build	v0	7.15.0	main=b26777ff3d395e2f1e7b8e0866134c57	sdk=0023a1b06130cd795f7bc4613772af0a
+build	v5373952	7.15.0	main=b26777ff3d395e2f1e7b8e0866134c57	sdk=0023a1b06130cd795f7bc4613772af0a
+package	v5373952
+shader_versions	v5373952
+
+# ---- Files ----
+modules	main sdk
+romfs_marker	NMSARC.Shaders.pak
+zip_store	.pak:.metallib
+
+# ---- Memory ----
+# NPDM declares 0 system resource (flat heap via SetMemoryHeapSize); 91.6 MiB loaded NSOs + 8 GB handheld Vulkan memory caps.
+sys_resource	0x0
+mem_reserve	0x110000000
+mem_alias	0x20000000
+mem_stack	0x10000000
+mem_used	0x5C00000
+app_pool	0xCD500000
+low_ram_place_part_mb	256
+low_ram_img_cache_max_mb	1024
+
+# ---- Graphics & Frame rate ----
+tex_dyn_slots	on
+present_interval	display
+fps_limit	60
+fps_limit_max	120
+
+# ---- Input ----
+pad_layout	full
+
+# ---- Shader split ----
+shader_groups	/NMSARC.Shaders.pak=shaders
+shader_note	No Man's Sky shaders (HGPAK v2 Oodle Kraken Switch .nvb binaries)

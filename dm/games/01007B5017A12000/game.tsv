@@ -1,0 +1,51 @@
+# PEANUTS: Sifu base (v0, Unreal Engine 4, SDK 13.3.2, Wwise, NVN) Android profile.
+
+# ---- Identity ----
+title_id	01007B5017A12000
+program_id	01007B5017A12000
+
+# ---- App ----
+name	Sifu
+ipa	Sifu.ipa
+app_category	public.app-category.games
+
+# ---- Versions ----
+build	v0	1.0.0	main=5e75b30dea9aa0abafd0a0f5a52a1aa9	subsdk0=a8cb97803f7f442a3b6cce1c7cd4ee4a	sdk=357efc198e728cb5d55265aff304f03c
+package	v0
+shader_versions	v0
+
+# ---- Files ----
+modules	main subsdk0 sdk
+romfs_marker	Sifu/Content/Paks/pakchunk0-Switch.pak
+zip_store	.mov:.pak:.ttf:.metallib
+
+# ---- Graphics ----
+op_mode	handheld
+depth_mode	zero
+present_interval	display
+draw_barriers	game
+render_cond	on
+fps_target	60
+fps_limit	60
+fps_limit_max	120
+# UE4 dynamic c2 texture/sampler slots (fixes dark silhouettes / black dynamic surfaces)
+tex_dyn_slots	on
+ue_texture_pool	1000
+# Low-RAM handheld tuning (8-12 GB devices like Retroid Pocket 5: prevents 600ms pool give-back hitches)
+low_ram_place_part_mb	256
+low_ram_img_cache_max_mb	1024
+
+# ---- Memory ----
+# Unreal Engine 4 on Android: FMallocBinned3 cut to host heap; 3.75 GB guest block with 3.125 GB alias region
+mem_reserve	0xF0000000
+mem_alias	0xC8000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x5000000
+
+# ---- Input ----
+pad_layout	full
+
+# ---- Shader split ----
+shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
+shader_note	Sifu v0 shaders

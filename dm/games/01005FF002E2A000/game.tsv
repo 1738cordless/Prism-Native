@@ -1,0 +1,19 @@
+title_id	01005FF002E2A000
+program_id	01005FF002E2A000
+name	Rayman Legends: Definitive Edition
+ipa	RaymanLegends.ipa
+app_category	public.app-category.games
+pad_layout	full
+build	v131072	1.2	main=f466da1d713533c2e75f8d19d31909b6	subsdk0=307c150782376a71627df9307a618005	subsdk1=46359884e57ca335974c8c2c3bec549f	subsdk2=cf972e31fa2c3da2d7a1503de468a77f	subsdk3=bd63d95c06faca509fdc2d149a50df2c	sdk=69eb4c1f08de11d8f4e9bbfb596b8472
+package	v131072
+shader_versions	v131072
+modules	main subsdk0 subsdk1 subsdk2 subsdk3 sdk
+romfs_marker	bundle_nn.ipk
+zip_store	.pak:.assets:.ress:.resource:.szs:.bfstm:.bfsar:.bank:.ipk:.mp4
+mem_reserve	0x100000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x100000
+shader_groups	/=root
+shader_note	Rayman Ledgends Def Edition shaders
