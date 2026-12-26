@@ -18,8 +18,8 @@
   <a href="#credits--license">Credits</a>
 </p>
 
-> [!IMPORTANT]
-> **Legal &amp; Anti-Piracy Notice:** Prism Native is an unofficial, independent, open-source project and is **not** affiliated with or endorsed by Nintendo. This repository and its releases contain **no** Nintendo code, encryption keys, system firmware, game ROMs, or shader libraries. Prism Native is built strictly to run **legally dumped backups of games you own**, dumped from your own console. Do not share game files, keys, built packs, or shader libraries.
+> [!NOTE]
+> Prism Native is an unofficial, independent, open-source project and is **not** affiliated with or endorsed by Nintendo. This repository and its releases contain **no** Nintendo code, encryption keys, system firmware, game ROMs, or shader libraries. Prism Native is built strictly to run **legally dumped backups of games you own**, dumped from your own console. Do not share game files, keys, built packs, or shader libraries.
 
 ---
 
