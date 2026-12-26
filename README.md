@@ -25,7 +25,7 @@
 
 ## What It Is
 
-**Prism Native** Combines the work from Cherry Native, Peanuts Native, Polar, and Eden Duo. **Prism Native** turns legally dumped backups of **Switch** and **Switch 2 (`04…`)** games you own into native Android runs on your phone or handheld. It is **not** a CPU emulator: the game's own ARM64 code runs directly on your device's CPU, Prism Native supplies compatible Horizon system services, graphics calls are replayed on Vulkan, and shaders are translated on-device to SPIR-V and cached for subsequent launches.
+**Prism Native** Combines the work from Cherry Native, Peanuts Native, Polar, and Eden Duo. **Prism Native** turns legally dumped backups of **Switch** and **Switch 2** games you own into native Android runs on your phone or handheld. It is **not** a CPU emulator: the game's own ARM64 code runs directly on your device's CPU, Prism Native supplies compatible Horizon system services, graphics calls are replayed on Vulkan, and shaders are translated on-device to SPIR-V and cached for subsequent launches.
 
 Prism Native combines the unified Switch 1 host, on-device packer, ZeroFG frame generation, and dual-screen companion runtime from **Peanuts Native**, engine fixes and additional 64-bit profiles from **Polar**, and the dual-engine Switch 2 runtime and on-demand `LayerService` shader layer from **Cherry Native** — wrapped in a clean, controller-first console Home UI with built-in GitHub updates.
 
