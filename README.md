@@ -47,7 +47,7 @@ Prism Native combines the unified Switch 1 host, on-device packer, ZeroFG frame 
 
 | Area | Summary |
 | :--- | :--- |
-| **Brand &amp; Clean UI Assets** |Redisigned Prism Home Layout and In Game Menu|
+| **Brand &amp; Clean UI Assets** |Redisigned Prism Home Layout and in game menu along with dual screen scraped metadata|
 | **Switch 2 Dual-Engine Support** | Bundled `libnxhost_s2.so` + `libdmsh_xlate_s2.so` + `libdmspvopt.so` + `LayerService` on-demand shader compiler, `SW2` library badges, Switch 2 filters, per-game Switch 2 render settings, and separate Gen 1 / Gen 2 folder setup. |
 | **Peanuts Native 0.2.3 &amp; ZeroFG 1.3.0** | ZeroFG 1.3.0 frame generation, modular NVN replay refactor, Turnip `VkDriverId 18` detection, fullscreen companion display, collection save fixes, and improved controller/dialog focus handling. |
 | **Polar Engine Fixes &amp; Profiles** | Five Hagi guest Vulkan SPIR-V patchers, Galaxy 1/2 audio watchdog &amp; Vulkan 1.1 floor, primitive restart index rewrite, and 38 additional 64-bit Switch 1 profiles (221 → 259). |
