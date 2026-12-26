@@ -610,6 +610,8 @@ public final class QlaunchBuilding {
                 QlaunchHome.setActiveOptionsAction(null);
                 QlaunchHome.setActiveShoulderActions(null, null);
                 QlaunchHome.setActiveBackAction(exitAnimated);
+                dev.peanuts.ui.BottomScreen.hoverContext(a, "Building Software",
+                        "Monitor active shader builds, queued titles, and build history.", "building");
                 // Focus primary action ("Stop" / "Pause" / "Resume" / "Retry") first so Down never jumps to Screens Off
                 View first = findPrimaryAction(sections.get(activeIdx[0]).page);
                 if (first == null && !entries.isEmpty()) first = entries.get(activeIdx[0]);

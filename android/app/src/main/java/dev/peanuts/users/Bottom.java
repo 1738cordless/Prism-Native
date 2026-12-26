@@ -136,16 +136,19 @@ public final class Bottom implements DisplayManager.DisplayListener {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             getWindow().setDecorFitsSystemWindows(false);
             Context c = getContext();
+            int bgCol = dev.onyx.ui.OnyxTheme.bg(c);
+            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bgCol));
             FrameLayout root = new FrameLayout(c);
-            root.setBackgroundColor(PUi.col(c, R.color.bn_bg));
+            root.setBackgroundColor(bgCol);
             bg = new BananaBackgroundView(c);
+            if (dev.onyx.ui.OnyxTheme.isSwitchHome(c)) bg.setVisibility(View.GONE);
             root.addView(bg, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             stage = new FrameLayout(c);
             root.addView(stage, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             setContentView(root);
         }
 
-        @Override protected void onStart() { super.onStart(); if (bg != null) bg.setRunning(true); }
+        @Override protected void onStart() { super.onStart(); if (bg != null && bg.getVisibility() == View.VISIBLE) bg.setRunning(true); }
         @Override protected void onStop() { if (bg != null) bg.setRunning(false); super.onStop(); }
 
         void put(View v) {

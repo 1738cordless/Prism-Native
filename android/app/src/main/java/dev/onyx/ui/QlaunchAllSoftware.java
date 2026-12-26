@@ -495,6 +495,8 @@ public final class QlaunchAllSoftware {
                 currentStart[0] = cb.onBack;
                 currentOptions[0] = null;
                 QlaunchHome.setActiveOptionsAction(null);
+                dev.peanuts.ui.BottomScreen.hoverContext(a, "All Software",
+                        cb.findQuery.isEmpty() ? "No software titles in this view." : "No software matches \"" + cb.findQuery + "\".", "all");
                 return;
             }
             int idx = Math.max(0, Math.min(flatShown.size() - 1, selIdx[0]));
@@ -508,6 +510,9 @@ public final class QlaunchAllSoftware {
             currentStart[0] = cur.onStart;
             currentOptions[0] = cur.onOptions;
             QlaunchHome.setActiveOptionsAction(cur.onOptions);
+            dev.peanuts.ui.BottomScreen.hoverGame(a, cur.titleId, cur.name, cur.icon,
+                    cur.actionLabel, cur.statusTag, cur.ready, cur.building, cur.buildPercent, cur.supported,
+                    cur.onStart, cur.onOptions);
             gridFocusOverlay.focusTo(tileSlots.get(idx), false, gridTileCornerPx, 0f, gridFocusReady[0]);
             smoothFrameSelectedRow.run();
             positionCallout.run();
@@ -610,6 +615,8 @@ public final class QlaunchAllSoftware {
                 currentStart[0] = cb.onSupportedCatalog;
                 currentOptions[0] = null;
                 QlaunchHome.setActiveOptionsAction(null);
+                dev.peanuts.ui.BottomScreen.hoverContext(a, "Supported Software Catalog",
+                        "Browse all Switch 1 and Switch 2 titles supported by Prism Native.", "eshop");
                 OnyxSounds.playNav(a);
                 Haptics.play(v, Haptics.Word.TICK);
                 smoothScrollY.accept(Math.max(0, gridBox.getHeight() - scroll.getHeight()));

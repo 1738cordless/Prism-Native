@@ -4,9 +4,9 @@
 
 # Supported Games — Prism Native
 
-Prism Native supports **312 titles** out of the box: **259 Switch titles** and **53 Switch 2 titles**. No game files, keys, firmware, or shader libraries are included — Prism Native only runs legally dumped backups of games you own from your own console.
+Prism Native supports **313 titles** out of the box: **260 Switch titles** and **53 Switch 2 titles**. No game files, keys, firmware, or shader libraries are included — Prism Native only runs legally dumped backups of games you own from your own console.
 
-> [← Back to README](README.md) · [Switch 2 (53)](#switch-2-titles-53) · [Switch (259)](#switch-titles-259)
+> [← Back to README](README.md) · [Switch 2 (53)](#switch-2-titles-53) · [Switch (260)](#switch-titles-260)
 
 ---
 
@@ -72,13 +72,14 @@ Switch 2 titles run on the bundled `libnxhost_s2.so` dual-engine. Titles marked 
 
 ---
 
-## Switch Titles (259)
+## Switch Titles (260)
 
 Switch titles run on the unified `libnxhost.so` engine with pre-mapped shader translation, ZeroFG &amp; LSFG frame generation, and optional dual-screen companion support.
 
 | Title | Title ID |
 | :--- | :--- |
 | 13 Sentinels: Aegis Rim | `01003FC01670C000` |
+| Absolum | `0100A83022A22000` |
 | Advance Wars 1+2: Re-Boot Camp | `0100300012F2A000` |
 | AI: THE SOMNIUM FILES - nirvanA Initiative | `0100713016CCC000` |
 | Animal Crossing: New Horizons | `01006F8002326000` |

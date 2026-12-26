@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Prism Native 24dp solid Split Dual Prism icon for in-game menu -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <group
+        android:translateX="-5.28"
+        android:translateY="-4.672"
+        android:scaleX="0.32"
+        android:scaleY="0.32">
+        <path
+            android:fillColor="?attr/pnSolidBase"
+            android:pathData="M50.80,27.80 Q50.80,25.00 49.52,27.49 L27.89,69.78 Q26.50,72.50 28.30,74.98 L28.70,75.53 Q30.50,78.00 33.56,78.00 L48.00,78.00 Q50.80,78.00 50.80,75.20 L50.80,27.80 Z" />
+        <path
+            android:fillColor="?attr/pnSolidBase"
+            android:pathData="M58.48,27.49 Q57.20,25.00 57.20,27.80 L57.20,75.20 Q57.20,78.00 60.00,78.00 L74.44,78.00 Q77.50,78.00 79.30,75.53 L79.70,74.98 Q81.50,72.50 80.11,69.78 L58.48,27.49 Z" />
+    </group>
+</vector>

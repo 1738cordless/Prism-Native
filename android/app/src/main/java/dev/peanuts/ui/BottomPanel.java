@@ -10,9 +10,11 @@ import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Display;
@@ -24,7 +26,6 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -38,39 +39,56 @@ import java.util.Locale;
 import dev.nxnative.android.BananaBackgroundView;
 import dev.nxnative.android.BuildConfig;
 import dev.nxnative.android.R;
+import dev.onyx.ui.DualScreenBadge;
+import dev.onyx.ui.OnyxTheme;
+import dev.onyx.ui.QlaunchHome;
 
 /**
- * The bottom screen's window: logo, game card, build and start pages, built once and updated in place.
- * Compact column on small panels, cover beside the text from 600 dp landscape.
+ * The bottom screen's window: Switch Native Home game showcase, standby/context panel,
+ * Settings/info explainer, build monitor, classic game card, and launch handoff.
+ * Styled to match Prism Native's Switch Horizon OS Light (#EBEBEB/#FFFFFF) & Dark (#2D2D2D/#383838)
+ * environment with M PLUS 2 typography, crisp 1 dp hairlines, cyan accent bars, Split Dual Prism
+ * branding, and strictly monochrome black/white icons (zero blue icons).
  */
 public final class BottomPanel extends Presentation {
-    static final int LOGO = 0, CARD = 1, BUILD = 2, LAUNCH = 3, EXPLAIN = 4, CRACKED = 5, VIEW = 6;
+    static final int LOGO = 0, CARD = 1, BUILD = 2, LAUNCH = 3, EXPLAIN = 4, CRACKED = 5, VIEW = 6, SHOWCASE = 7;
     private static final float DIM = 0.5f;
+
+    private SwitchBottomPalette pal;
+    private String themeSig = "";
 
     private FrameLayout root, stage;
     private BananaBackgroundView bg;
     private View scrim, hint;
+    private LinearLayout hintPromptWrap;
     private boolean dimmed, active = true, pad = true;
-    private Button settingsBtn;
     private int page = -1;
     private View[] pages;
     private boolean hintOn;
-    private boolean wide, tall, small;   // small: not wide, and no room for a card's second row of buttons
+    private boolean wide, tall, small;
     private int coverDp;
     private final BackgroundTap tap = new BackgroundTap();
     private final int[] at = new int[2];
     private final int madeW, madeH, madeDpi;
 
-    // card page
+    // showcase page (Home / All Software / Supported hovered game)
+    private BottomShowcaseView showcase;
+
+    // logo / standby / Home dock context page
+    private LinearLayout logoBrandBox, logoContextBox;
+    private TextView logoCtxTitle, logoCtxSubtitle;
+    private BottomScreen.HoverContext shownCtx;
+
+    // classic grid card page
     private LinearLayout cardBox;
     private TextView cardTile, cardName, cardState, cardLine1, cardLine2;
     private LinearLayout cardMark, cardLine1Row;
-    private LinearLayout cardStats;   // a ready game's play time: Total, Last run, Last played (dev.peanuts.launch.PlayTime)
+    private LinearLayout cardStats;
     private final TextView[] statValue = new TextView[3];
     private View cardBadge;
     private PUi.Action cardPrimary, cardSecond;
-    private PUi.Action cardTogether;                 // Peanuts Local's Play together (T2): touch only, no key (the controller's Y stays Game page)
-    private TextView cardTogetherLine, cardNearby;   // under it: who it is for, and the rooms nearby (CardRooms)
+    private PUi.Action cardTogether;
+    private TextView cardTogetherLine, cardNearby;
     private BottomScreen.Card shownCard, slidingTo;
 
     // build page
@@ -79,20 +97,23 @@ public final class BottomPanel extends Presentation {
     private PUi.Action buildStop, buildOff, buildOpen;
     private BottomScreen.BuildInfo shownBuild;
 
-    // explanation page (Settings: the row or section the focus is on)
-    private LinearLayout exCard, exNowBox, exChips, exList, exKeys;
+    // Switch Native explanation page (Settings & Game Options help / info on bottom screen)
+    private LinearLayout exRoot, exBody, exNowBox, exChips, exList, exKeys, exSwitchWrap;
+    private TextView exSwitchOff, exSwitchOn;
     private ImageView exIcon;
-    private TextView exTitle, exPlace, exText, exNow, exDefault;
-    private PUi.Segmented exSwitch;
+    private TextView exTitle, exPlace, exText, exNow, exDefault, exFooterPlace;
     private BottomScreen.Explain shownExplain;
 
-    // Peanuts cracked (Settings › About)
+    // About / Cracked counter page
     private TextView crCount, crNext;
     private View crFill;
     private LinearLayout crChips;
     private final Runnable crUpdate = this::bindCracked;
 
-    // start page
+    // Custom view host (e.g., UsersPage)
+    private FrameLayout viewBox;
+
+    // Start / launch handoff page
     private StartView start;
     private String launchId;
 
@@ -106,44 +127,62 @@ public final class BottomPanel extends Presentation {
 
     int page() { return page; }
 
+    /** True while Light/Dark mode, theme style, and accent match the panel's built palette. */
+    boolean matchesTheme() {
+        return themeSig.equals(SwitchBottomPalette.signature(getContext()));
+    }
+
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        Themes.apply(getContext());   // the chosen theme: a presentation's context starts from the display's, not the activity's
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);   // the controller stays on top
-        getWindow().setDecorFitsSystemWindows(false);                            // no black band for system bars
-        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(PUi.col(getContext(), R.color.bn_bg)));
+        Themes.apply(getContext());
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);   // controller stays on top screen
+        getWindow().setDecorFitsSystemWindows(false);                            // edge-to-edge on second display
         Context c = getContext();
+        pal = new SwitchBottomPalette(c);
+        themeSig = SwitchBottomPalette.signature(c);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(pal.bg));
+
         root = new FrameLayout(c);
-        root.setBackgroundColor(PUi.col(c, R.color.bn_bg));
+        root.setBackgroundColor(pal.bg);
+
         bg = new BananaBackgroundView(c);
-        bg.stopWhenIdle();   // stands still with Home's while nobody uses the app (Ambient)
-        bg.setOnPop(() -> { bg.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); BottomScreen.popped(); });   // counted as on the top screen
+        bg.stopWhenIdle();
+        bg.setOnPop(() -> { bg.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); BottomScreen.popped(); });
+        boolean switchHome = OnyxTheme.isSwitchHome(c);
+        bg.setVisibility(switchHome ? View.GONE : View.VISIBLE);
         root.addView(bg, fill());
+
         stage = new FrameLayout(c);
         root.addView(stage, fill());
-        FrameLayout.LayoutParams pcp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP);
+
+        View pcCard = PcBar.card(c);
+        pcCard.setBackground(pal.panelSurface(c, 8));
+        pal.tintIconsMonochrome(pcCard);
+        FrameLayout.LayoutParams pcp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
         pcp.setMargins(PUi.dp(c, 16), PUi.dp(c, 16), PUi.dp(c, 16), 0);
-        root.addView(PcBar.card(c), pcp);   // the PC bar as a card over this screen, while the PC is connected (Home's top screen stays as it is)
+        root.addView(pcCard, pcp);
+
         scrim = new View(c);
         scrim.setBackgroundColor(0xFF000000);
-        scrim.setClickable(true);   // swallows taps while dimmed
+        scrim.setClickable(true);
         scrim.setAlpha(dimmed ? DIM : 0f);
         scrim.setVisibility(dimmed ? View.VISIBLE : View.GONE);
         root.addView(scrim, fill());
+
         setContentView(root);
         build();
     }
 
     @Override protected void onStart() { super.onStart(); setActive(active); }
 
-    /** A tap where no card, button or bar is pops the peanut under it, as on the top screen (MainActivity.bananaTaps). Never takes the touch */
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
-        Ambient.poke(android.os.SystemClock.uptimeMillis());   // a touch here moves both screens' backgrounds again
-        if (bg != null && root != null) {
+        Ambient.poke(android.os.SystemClock.uptimeMillis());
+        if (bg != null && bg.getVisibility() == View.VISIBLE && root != null) {
             bg.getLocationInWindow(at);
             float x = e.getX() - at[0], y = e.getY() - at[1], slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
             switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN: tap.down(x, y, page != LAUNCH && emptyAt(root, x, y)); break;
+                case MotionEvent.ACTION_DOWN: tap.down(x, y, page != LAUNCH && page != SHOWCASE && emptyAt(root, x, y)); break;
                 case MotionEvent.ACTION_MOVE: tap.move(x, y, slop); break;
                 case MotionEvent.ACTION_UP: if (tap.up(x, y, slop, e.getEventTime() - e.getDownTime(), ViewConfiguration.getLongPressTimeout())) bg.popAt(x, y); break;
                 default: tap.cancel();
@@ -152,7 +191,6 @@ public final class BottomPanel extends Presentation {
         return super.dispatchTouchEvent(e);
     }
 
-    /** No view with a background (a card, a button, the bar, the dimming scrim) at this point: the peanuts show there */
     private static boolean emptyAt(ViewGroup g, float x, float y) {
         for (int i = g.getChildCount() - 1; i >= 0; i--) {
             View v = g.getChildAt(i);
@@ -163,17 +201,21 @@ public final class BottomPanel extends Presentation {
         }
         return true;
     }
-    @Override protected void onStop() { if (bg != null) bg.setRunning(false); if (start != null) start.setAnimating(false); super.onStop(); }
 
-    /** Off while hidden or the display is off: hide() keeps the window, and its animations would keep running */
+    @Override protected void onStop() {
+        if (bg != null) bg.setRunning(false);
+        if (start != null) start.setAnimating(false);
+        if (showcase != null) showcase.stopAnimations();
+        super.onStop();
+    }
+
     void setActive(boolean on) {
         active = on;
         if (on) Ambient.poke(android.os.SystemClock.uptimeMillis());
-        if (bg != null) bg.setRunning(on);
+        if (bg != null) bg.setRunning(on && bg.getVisibility() == View.VISIBLE);
         if (start != null) start.setAnimating(on && page == LAUNCH);
     }
 
-    /** Dim while a dialog or sheet on top has the controller */
     void dim(boolean on) {
         if (on == dimmed) return;
         dimmed = on;
@@ -186,7 +228,6 @@ public final class BottomPanel extends Presentation {
                 .withEndAction(() -> { if (!dimmed) scrim.setVisibility(View.GONE); });
     }
 
-    /** False after a size or density change: Android cancels a Presentation then, so BottomScreen makes a new one */
     @SuppressWarnings("deprecation")   // getRealMetrics
     boolean fits() {
         Display d = getDisplay();
@@ -196,21 +237,22 @@ public final class BottomPanel extends Presentation {
         return m.widthPixels == madeW && m.heightPixels == madeH && m.densityDpi == madeDpi;
     }
 
-    /** Back after a game: the content fades in */
     void appear() {
         if (stage == null) return;
         for (View v : new View[] {stage, hint}) {
+            if (v == null) continue;
             v.animate().cancel();
             if (Motion.on()) { v.setAlpha(0f); v.animate().alpha(1f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT); }
             else v.setAlpha(1f);
         }
     }
 
-    /** The game took over: the content fades out, then {@code after} */
     void fadeOut(Runnable after) {
         if (stage == null || !Motion.on() || !stage.isShown()) { after.run(); return; }
-        hint.animate().cancel();
-        hint.animate().alpha(0f).setDuration(Motion.EXIT);
+        if (hint != null) {
+            hint.animate().cancel();
+            hint.animate().alpha(0f).setDuration(Motion.EXIT);
+        }
         stage.animate().cancel();
         stage.animate().alpha(0f).setDuration(Motion.EXIT * 2).setInterpolator(Motion.IN).withEndAction(after);
     }
@@ -222,30 +264,47 @@ public final class BottomPanel extends Presentation {
         Configuration cf = c.getResources().getConfiguration();
         int w = cf.screenWidthDp, h = cf.screenHeightDp;
         wide = w >= 600 && w >= h * 1.25f;
-        tall = h >= 340;
+        tall = h >= 320;
         small = !wide && h < 480;
-        coverDp = wide ? clamp(Math.round(h * 0.42f), 120, 280) : clamp(Math.round(h * 0.25f), 72, 120);
+        coverDp = wide ? clamp(Math.round(h * 0.40f), 120, 260) : clamp(Math.round(h * 0.25f), 72, 120);
+
         stage.removeAllViews();
         start = new StartView(c);
-        pages = new View[] {page(logoPage()), page(cardPage()), page(buildPage()), start, page(explainPage()), page(crackedPage()), page(viewPage())};
-        for (View v : pages) { v.setVisibility(View.GONE); stage.addView(v); }
+        showcase = new BottomShowcaseView(c, pal);
+
+        pages = new View[] {
+                page(logoPage()),
+                page(cardPage()),
+                buildPage(),
+                start,
+                explainPage(),
+                crackedPage(),
+                page(viewPage()),
+                showcase
+        };
+        for (View v : pages) {
+            v.setVisibility(View.GONE);
+            stage.addView(v, fill());
+        }
+
         if (hint != null) root.removeView(hint);
         hint = settingsBar(c);
         hint.setVisibility(View.GONE);
         hintOn = false;
-        ((ScrollView) pages[CARD]).getChildAt(0).addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(() -> { if (page == CARD) setHint(cardFits()); }));
-        root.addView(hint, root.indexOfChild(stage) + 1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        ((ScrollView) pages[CARD]).getChildAt(0).addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(() -> {
+            if (page == CARD) setHint(cardFits());
+        }));
+        root.addView(hint, root.indexOfChild(stage) + 1,
+                new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         applyKeys();
     }
 
-    /** Whether the card ends above the Settings hint (a long name, a companion and Play together can reach it on a small screen: then the hint goes) */
     private boolean cardFits() {
         ScrollView s = (ScrollView) pages[CARD];
         View f = s.getChildAt(0);
         return !s.isLaidOut() || f.getHeight() - f.getPaddingBottom() <= s.getHeight() - PUi.dp(getContext(), 56);
     }
 
-    /** Centred column, capped width, scrolls on short screens; room for the Settings hint */
     private View page(View column) {
         Context c = getContext();
         ScrollView s = new ScrollView(c);
@@ -253,160 +312,340 @@ public final class BottomPanel extends Presentation {
         s.setVerticalScrollBarEnabled(false);
         s.setOverScrollMode(View.OVER_SCROLL_NEVER);
         FrameLayout f = new FrameLayout(c);
-        int pad = PUi.dp(c, wide ? 24 : 16);
-        f.setPadding(pad, pad, pad, pad + (tall ? PUi.dp(c, 56) : 0));
+        int pad = PUi.dp(c, wide ? 24 : 18);
+        f.setPadding(pad, pad, pad, pad + (tall ? PUi.dp(c, 58) : 0));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         f.addView(new MaxWidth(c, PUi.dp(c, wide ? 880 : 560), column), lp);
         s.addView(f, fill());
-        // a sliding card or the growing cover may pass the column's edge
-        for (ViewGroup g : new ViewGroup[] {s, f, (ViewGroup) column.getParent(), (ViewGroup) column}) { g.setClipChildren(false); g.setClipToPadding(false); }
+        for (ViewGroup g : new ViewGroup[] {s, f, (ViewGroup) column.getParent(), (ViewGroup) column}) {
+            g.setClipChildren(false);
+            g.setClipToPadding(false);
+        }
         return s;
     }
 
-    /** X Settings, fixed at the bottom, in line with the column */
+    /** Authentic Switch bottom footer bar: crisp 1 dp rule, Pro Controller glyph, monochrome (X) Settings prompt. */
     private View settingsBar(Context c) {
-        FrameLayout bar = new FrameLayout(c);
-        int pad = PUi.dp(c, wide ? 24 : 16);
-        bar.setPadding(pad, 0, pad, PUi.dp(c, 12));
-        Button b = PUi.button(c, "Settings", PUi.Kind.QUIET, v -> { Haptics.play(v, Haptics.Word.TICK); BottomScreen.settings(); });
-        settingsBtn = b;
-        b.setCompoundDrawablePadding(PUi.dp(c, 10));
-        LinearLayout row = PUi.row(c);
-        row.addView(b, PUi.wrap());
-        // the same width as the pages' column, centred
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL);
-        bar.addView(new MaxWidth(c, PUi.dp(c, wide ? 880 : 560), row), lp);
-        return bar;
+        hintPromptWrap = PUi.row(c);
+        hintPromptWrap.setGravity(Gravity.CENTER_VERTICAL);
+        int edgePx = PUi.dp(c, wide ? 24 : 16);
+        return pal.buildFooter(c, OnyxTheme.APP_NAME, hintPromptWrap, edgePx);
     }
 
+    /** Switch Native standby / Home dock-focus context page (Split Dual Prism emblem, M PLUS 2, cyan accent bar). */
     private View logoPage() {
         Context c = getContext();
-        LinearLayout col = column(c);
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
-        col.addView(PUi.badge(c, wide ? 128 : 96));
-        TextView t = PUi.title(c, dev.onyx.ui.OnyxTheme.APP_NAME);
-        t.setGravity(Gravity.CENTER);
-        PUi.add(col, t, 16, PUi.wrap());
-        String id = BuildConfig.NX_PEANUTS_ID;
-        if (id != null && !id.isEmpty()) {
-            TextView v = PUi.text(c, id, 13, R.color.bn_text_2, 600);
-            v.setGravity(Gravity.CENTER);
-            PUi.add(col, v, 4, PUi.wrap());
+        FrameLayout box = new FrameLayout(c);
+
+        // 1. Default Standby branding (upright Split Dual Prism emblem, M PLUS 2 name, crisp version pill)
+        logoBrandBox = column(c);
+        logoBrandBox.setGravity(Gravity.CENTER_HORIZONTAL);
+        logoBrandBox.addView(pal.prismBadge(c, wide ? 92 : 76));
+
+        TextView title = pal.text(c, OnyxTheme.APP_NAME, wide ? 24 : 21, pal.ink, true);
+        title.setGravity(Gravity.CENTER);
+        PUi.add(logoBrandBox, title, 16, PUi.wrap());
+
+        String verStr = BuildConfig.VERSION_NAME != null && !BuildConfig.VERSION_NAME.isEmpty()
+                ? "v" + BuildConfig.VERSION_NAME
+                : (BuildConfig.NX_PEANUTS_ID != null ? BuildConfig.NX_PEANUTS_ID : "");
+        if (!verStr.isEmpty()) {
+            TextView ver = pal.text(c, verStr, 12.5f, pal.ink2, false);
+            ver.setGravity(Gravity.CENTER);
+            ver.setPadding(PUi.dp(c, 12), PUi.dp(c, 4), PUi.dp(c, 12), PUi.dp(c, 4));
+            ver.setBackground(pal.panelSurface(c, 999));
+            PUi.add(logoBrandBox, ver, 8, PUi.wrap());
         }
-        return col;
+        box.addView(logoBrandBox, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
+        // 2. Focused Home non-game destination panel (All Software, Dock icons, User avatars)
+        logoContextBox = column(c);
+        logoContextBox.setBackground(pal.panelSurface(c, 6));
+        int cp = PUi.dp(c, wide ? 24 : 20);
+        logoContextBox.setPadding(cp, cp, cp, cp);
+        logoContextBox.setVisibility(View.GONE);
+
+        LinearLayout eyebrowRow = PUi.row(c);
+        eyebrowRow.setGravity(Gravity.CENTER_VERTICAL);
+        eyebrowRow.addView(pal.prismMark(c, 22));
+        TextView eyebrow = pal.text(c, OnyxTheme.APP_NAME, 12.5f, pal.ink2, false);
+        LinearLayout.LayoutParams elp = PUi.wrap();
+        elp.setMarginStart(PUi.dp(c, 8));
+        eyebrowRow.addView(eyebrow, elp);
+        logoContextBox.addView(eyebrowRow, PUi.fill());
+
+        PUi.add(logoContextBox, pal.rule(c, false), 12);
+
+        LinearLayout titleRow = PUi.row(c);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        View bar = pal.accentBar(c, 26);
+        LinearLayout.LayoutParams blp = (LinearLayout.LayoutParams) bar.getLayoutParams();
+        blp.setMarginEnd(PUi.dp(c, 12));
+        titleRow.addView(bar, blp);
+
+        logoCtxTitle = pal.text(c, "", wide ? 22 : 20, pal.ink, true);
+        logoCtxTitle.setMaxLines(2);
+        logoCtxTitle.setEllipsize(TextUtils.TruncateAt.END);
+        titleRow.addView(logoCtxTitle, PUi.weight());
+        PUi.add(logoContextBox, titleRow, 14);
+
+        logoCtxSubtitle = pal.text(c, "", 14.5f, pal.ink2, false);
+        logoCtxSubtitle.setLineSpacing(0f, 1.35f);
+        logoCtxSubtitle.setMaxLines(4);
+        logoCtxSubtitle.setEllipsize(TextUtils.TruncateAt.END);
+        PUi.add(logoContextBox, logoCtxSubtitle, 10);
+
+        box.addView(logoContextBox, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        return box;
     }
 
+    /** Classic Grid game card page, restyled to match Switch Native palette, M PLUS 2, and monochrome icons. */
     private View cardPage() {
         Context c = getContext();
         LinearLayout col = column(c);
-        cardBox = PUi.card(c);
+        cardBox = column(c);
+        cardBox.setBackground(pal.panelSurface(c, 8));
+        int cp = PUi.dp(c, 18);
+        cardBox.setPadding(cp, cp, cp, cp);
+
         LinearLayout top = PUi.row(c);
         top.setGravity(wide ? Gravity.CENTER_VERTICAL : Gravity.TOP);
         cardTile = PUi.tile(c, "?", coverDp);
         top.addView(cardTile);
+
         LinearLayout info = column(c);
         info.setPadding(PUi.dp(c, 16), 0, 0, 0);
-        cardName = PUi.text(c, "", wide ? 26 : 22, R.color.bn_text, 800);
+        cardName = pal.text(c, "", wide ? 24 : 20, pal.ink, true);
         cardName.setMaxLines(wide ? 3 : 2);
         cardName.setEllipsize(TextUtils.TruncateAt.END);
         info.addView(cardName);
+
         cardMark = PUi.row(c);
         PUi.add(info, cardMark, 8);
-        cardState = PUi.text(c, "", 14, R.color.bn_text, 600);
+        cardState = pal.text(c, "", 13.5f, pal.ink, false);
+
         cardLine1Row = PUi.row(c);
         cardBadge = companionBadge(c);
         cardLine1Row.addView(cardBadge);
-        cardLine1 = PUi.small(c, "");
+        cardLine1 = pal.text(c, "", 13f, pal.ink2, false);
         LinearLayout.LayoutParams l1 = PUi.wrap();
         l1.leftMargin = PUi.dp(c, 8);
         cardLine1Row.addView(cardLine1, l1);
         PUi.add(info, cardLine1Row, 8);
-        cardLine2 = PUi.small(c, "");
+
+        cardLine2 = pal.text(c, "", 13f, pal.ink2, false);
         PUi.add(info, cardLine2, 4);
         top.addView(info, PUi.weight());
         cardBox.addView(top);
+
         cardStats = stats(c);
         if (wide) PUi.add(info, cardStats, 12); else PUi.add(cardBox, cardStats, 14);
 
-        cardPrimary = PUi.action(c, 0, "Play", PUi.Kind.PRIMARY, v -> act(v, shownCard == null || slidingTo != null ? null : shownCard.primary, true));   // not mid-slide: that card is leaving
+        cardPrimary = PUi.action(c, 0, "Play", PUi.Kind.PRIMARY, v -> act(v, shownCard == null || slidingTo != null ? null : shownCard.primary, true));
+        cardPrimary.label.setTypeface(pal.fontBold);
         setKey(cardPrimary, "A");
         cardSecond = keyButton(c, "Y", "Game page", v -> act(v, shownCard == null || slidingTo != null ? null : shownCard.second, false));
         if (wide) {
             PUi.add(info, PUi.pair(c, cardPrimary, cardSecond), 16);
-            cardSecond.getLayoutParams().height = ViewGroup.LayoutParams.MATCH_PARENT;   // as tall as A
+            cardSecond.getLayoutParams().height = ViewGroup.LayoutParams.MATCH_PARENT;
         } else {
             PUi.add(cardBox, cardPrimary, 16);
         }
-        // the bottom screen takes no key focus (FLAG_NOT_FOCUSABLE): a controller reaches Play together through Y, the game's page, which has it too
+
         cardTogether = keyButton(c, null, dev.peanuts.local.LocalText.PLAY_TOGETHER, v -> act(v, shownCard == null || slidingTo != null ? null : shownCard.together, false));
-        cardTogetherLine = PUi.small(c, "");
-        cardNearby = PUi.small(c, "");
+        cardTogetherLine = pal.text(c, "", 12.5f, pal.ink2, false);
+        cardNearby = pal.text(c, "", 12.5f, pal.ink2, false);
         LinearLayout under = wide ? info : cardBox;
-        PUi.add(under, wide ? cardTogether : PUi.pair(c, cardSecond, cardTogether), 10);   // beside Game page: under it the card reached the Settings hint on a small screen
+        PUi.add(under, wide ? cardTogether : PUi.pair(c, cardSecond, cardTogether), 10);
         PUi.add(under, cardTogetherLine, 8);
         PUi.add(under, cardNearby, 4);
         col.addView(cardBox);
         return col;
     }
 
-    /** Settings' explanation: the row's icon, title and section, what it does, its value now (a switch: Off | On, which flips it), its app default; or a
-     *  section: its line and its rows with their values */
+    /**
+     * Overhauled Switch Native System Settings / Game Options / Info Explanation page:
+     * - Full-width architectural Switch header with cyan vertical accent bar + strictly monochrome black/white icon + M PLUS 2 title + 1 dp strong rule
+     * - Clean scrollable M PLUS 2 body with flat Switch toggle strip, cyan-accented Current Value strip, subtle Default pill, and hairline-divided section rows
+     * - Pinned Switch footer with crisp 1 dp strong rule, Pro Controller glyph, and strictly monochrome button prompts (zero blue icons!)
+     */
     private View explainPage() {
         Context c = getContext();
-        LinearLayout col = column(c);
-        exCard = PUi.card(c);
-        int p = PUi.dp(c, 16);
-        exCard.setPadding(p, p, p, p);
-        LinearLayout top = PUi.row(c);
-        FrameLayout box = new FrameLayout(c);
-        box.setBackground(ThemeParts.surface(c, ThemeParts.Part.TILE, PUi.col(c, R.color.bn_tint), PUi.dp(c, 14), 0, 0));
+        int edgePx = PUi.dp(c, wide ? 24 : 16);
+
+        exRoot = column(c);
+        exRoot.setBackgroundColor(pal.bg);
+
+        // 1. Top Switch Header Bar
+        LinearLayout headerWrap = column(c);
+        headerWrap.setPadding(edgePx, PUi.dp(c, wide ? 14 : 12), edgePx, 0);
+
+        LinearLayout headerRow = PUi.row(c);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        headerRow.setPadding(PUi.dp(c, 4), PUi.dp(c, 4), PUi.dp(c, 4), PUi.dp(c, 10));
+
+        View bar = pal.accentBar(c, 26);
+        LinearLayout.LayoutParams blp = (LinearLayout.LayoutParams) bar.getLayoutParams();
+        blp.setMarginEnd(PUi.dp(c, 12));
+        headerRow.addView(bar, blp);
+
         exIcon = new ImageView(c);
+        exIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         exIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        box.addView(exIcon, new FrameLayout.LayoutParams(PUi.dp(c, 28), PUi.dp(c, 28), Gravity.CENTER));
-        top.addView(box, new LinearLayout.LayoutParams(PUi.dp(c, 48), PUi.dp(c, 48)));
-        LinearLayout info = column(c);
-        info.setPadding(PUi.dp(c, 12), 0, 0, 0);
-        exTitle = PUi.text(c, "", 18, R.color.bn_text, 700);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(PUi.dp(c, 24), PUi.dp(c, 24));
+        ilp.setMarginEnd(PUi.dp(c, 10));
+        headerRow.addView(exIcon, ilp);
+
+        LinearLayout titleCol = column(c);
+        exTitle = pal.text(c, "", wide ? 20 : 18.5f, pal.ink, true);
         exTitle.setMaxLines(2);
         exTitle.setEllipsize(TextUtils.TruncateAt.END);
-        info.addView(exTitle);
-        exPlace = PUi.text(c, "", 13, R.color.bn_text_2, 400);
-        info.addView(exPlace);
-        top.addView(info, PUi.weight());
-        exCard.addView(top);
-        exText = PUi.body(c, "");
-        exText.setLineSpacing(0, 1.3f);
-        PUi.add(exCard, exText, 12);
-        exSwitch = new PUi.Segmented(c, new String[] {"Off", "On"}, 0, i -> {
-            BottomScreen.Explain e = shownExplain;
-            if (e == null || e.flip == null || e.on == null || (i == 1) == e.on) return;
-            Haptics.play(exSwitch, Haptics.Word.CLICK);
-            e.flip.run();
-        });
-        PUi.add(exCard, exSwitch, 12);
-        exNowBox = PUi.inner(c, R.color.bn_tint);
-        int q = PUi.dp(c, 12);
-        exNowBox.setPadding(q, PUi.dp(c, 10), q, PUi.dp(c, 10));
-        exNowBox.addView(PUi.text(c, "Now", 12, R.color.bn_text_2, 700));
-        exNow = PUi.text(c, "", 15, R.color.bn_text, 600);
+        titleCol.addView(exTitle, PUi.fill());
+
+        exPlace = pal.text(c, "", 12.5f, pal.ink2, false);
+        exPlace.setSingleLine(true);
+        exPlace.setEllipsize(TextUtils.TruncateAt.END);
+        PUi.add(titleCol, exPlace, 2);
+
+        headerRow.addView(titleCol, PUi.weight());
+        headerWrap.addView(headerRow, PUi.fill());
+        headerWrap.addView(pal.rule(c, true));
+        exRoot.addView(headerWrap, PUi.fill());
+
+        // 2. Middle Scrollable Detail Pane
+        ScrollView scroll = new ScrollView(c);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+        exBody = column(c);
+        exBody.setPadding(edgePx + PUi.dp(c, 8), PUi.dp(c, 16), edgePx + PUi.dp(c, 8), PUi.dp(c, 16));
+
+        exText = pal.text(c, "", wide ? 15.5f : 14.5f, pal.ink, false);
+        exText.setLineSpacing(0f, 1.38f);
+        exBody.addView(exText, PUi.fill());
+
+        // Flat Switch-style Off | On interactive control (touchable to flip top screen toggle)
+        exSwitchWrap = PUi.row(c);
+        exSwitchWrap.setBackground(pal.panelSurface(c, 4));
+        int sp = PUi.dp(c, 3);
+        exSwitchWrap.setPadding(sp, sp, sp, sp);
+        exSwitchOff = makeSwitchSeg(c, "Off", false);
+        exSwitchOn = makeSwitchSeg(c, "On", true);
+        exSwitchWrap.addView(exSwitchOff, new LinearLayout.LayoutParams(0, PUi.dp(c, 42), 1f));
+        View segGap = new View(c);
+        exSwitchWrap.addView(segGap, new LinearLayout.LayoutParams(PUi.dp(c, 3), 1));
+        exSwitchWrap.addView(exSwitchOn, new LinearLayout.LayoutParams(0, PUi.dp(c, 42), 1f));
+        exSwitchWrap.setVisibility(View.GONE);
+        PUi.add(exBody, exSwitchWrap, 14);
+
+        // Flat Switch-style Current Value strip with cyan left bar + 1 dp hairline
+        LinearLayout nowOuter = PUi.row(c);
+        nowOuter.setGravity(Gravity.CENTER_VERTICAL);
+        nowOuter.setBackground(pal.panelSurface(c, 4));
+        int np = PUi.dp(c, 12);
+        nowOuter.setPadding(np, PUi.dp(c, 10), np, PUi.dp(c, 10));
+        View nowBar = pal.accentBar(c, 28);
+        LinearLayout.LayoutParams nblp = (LinearLayout.LayoutParams) nowBar.getLayoutParams();
+        nblp.setMarginEnd(PUi.dp(c, 12));
+        nowOuter.addView(nowBar, nblp);
+
+        LinearLayout nowCol = column(c);
+        TextView nowLabel = pal.text(c, "CURRENT VALUE", 10.5f, pal.ink2, true);
+        nowLabel.setLetterSpacing(0.08f);
+        nowCol.addView(nowLabel, PUi.fill());
+        exNow = pal.text(c, "", 15f, pal.ink, true);
         exNow.setMaxLines(4);
         exNow.setEllipsize(TextUtils.TruncateAt.END);
-        PUi.add(exNowBox, exNow, 2);
-        PUi.add(exCard, exNowBox, 12);
+        PUi.add(nowCol, exNow, 3);
+        nowOuter.addView(nowCol, PUi.weight());
+
+        exNowBox = nowOuter;
+        exNowBox.setVisibility(View.GONE);
+        PUi.add(exBody, exNowBox, 14);
+
+        // Subtle Switch hairline Default chip
         exChips = PUi.row(c);
-        exDefault = PUi.chip(c, "");
+        exDefault = pal.text(c, "", 12.5f, pal.ink2, false);
+        exDefault.setPadding(PUi.dp(c, 11), PUi.dp(c, 5), PUi.dp(c, 11), PUi.dp(c, 5));
+        exDefault.setBackground(pal.panelSurface(c, 4));
         exChips.addView(exDefault, PUi.wrap());
-        PUi.add(exCard, exChips, 12);
+        exChips.setVisibility(View.GONE);
+        PUi.add(exBody, exChips, 12);
+
+        // Section rows summary list (1:1 QlaunchSettings horizontal hairline rows)
         exList = column(c);
-        PUi.add(exCard, exList, 4);
-        exKeys = PUi.row(c);   // the controller's keys for what is explained (a game's page), only while one is connected
-        exKeys.setVisibility(View.GONE);
-        PUi.add(exCard, exKeys, 14);
-        col.addView(exCard);
-        return col;
+        exList.setVisibility(View.GONE);
+        PUi.add(exBody, exList, 12);
+
+        FrameLayout centerWrap = new FrameLayout(c);
+        centerWrap.addView(new MaxWidth(c, PUi.dp(c, wide ? 860 : 560), exBody),
+                new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+        scroll.addView(centerWrap, fill());
+        exRoot.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // 3. Pinned Switch Bottom Footer
+        LinearLayout footerWrap = column(c);
+        footerWrap.setBackgroundColor(pal.bg);
+        footerWrap.setPadding(edgePx, 0, edgePx, PUi.dp(c, 6));
+        footerWrap.addView(pal.rule(c, true));
+
+        LinearLayout footRow = PUi.row(c);
+        footRow.setGravity(Gravity.CENTER_VERTICAL);
+        footRow.setPadding(PUi.dp(c, 6), PUi.dp(c, 8), PUi.dp(c, 6), PUi.dp(c, 4));
+
+        ImageView procon = new ImageView(c);
+        procon.setImageResource(pal.dark ? R.drawable.ic_sw_procon_dark : R.drawable.ic_sw_procon_light);
+        procon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        procon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        footRow.addView(procon, new LinearLayout.LayoutParams(PUi.dp(c, 26), PUi.dp(c, 26)));
+
+        exFooterPlace = pal.text(c, "", 13f, pal.ink2, false);
+        exFooterPlace.setSingleLine(true);
+        exFooterPlace.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams fplp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        fplp.setMarginStart(PUi.dp(c, 10));
+        fplp.setMarginEnd(PUi.dp(c, 8));
+        footRow.addView(exFooterPlace, fplp);
+
+        exKeys = PUi.row(c);
+        exKeys.setGravity(Gravity.CENTER_VERTICAL);
+        footRow.addView(exKeys, PUi.wrap());
+
+        footerWrap.addView(footRow, PUi.fill());
+        exRoot.addView(footerWrap, PUi.fill());
+        return exRoot;
     }
 
-    /** The keys of the explanation: each its face button (as Settings' X on the logo page) and what it does, in the accent; none without a controller */
+    private TextView makeSwitchSeg(Context c, String label, boolean targetOn) {
+        TextView tv = pal.text(c, label, 14f, pal.ink, true);
+        tv.setGravity(Gravity.CENTER);
+        tv.setClickable(true);
+        tv.setOnClickListener(v -> {
+            BottomScreen.Explain e = shownExplain;
+            if (e == null || e.flip == null || e.on == null || e.on == targetOn) return;
+            Haptics.play(v, Haptics.Word.CLICK);
+            e.flip.run();
+        });
+        return tv;
+    }
+
+    private void updateSwitchSeg(boolean on) {
+        Context c = getContext();
+        GradientDrawable activeBg = new GradientDrawable();
+        activeBg.setColor(pal.cyan);
+        activeBg.setCornerRadius(PUi.dp(c, 3));
+
+        exSwitchOff.setBackground(on ? null : activeBg);
+        exSwitchOff.setTextColor(on ? pal.ink2 : pal.onCyan);
+
+        exSwitchOn.setBackground(on ? activeBg : null);
+        exSwitchOn.setTextColor(on ? pal.onCyan : pal.ink2);
+    }
+
+    /** Switch-style monochrome footer controller prompts (black in Light mode, white in Dark mode — zero blue!). */
     private void bindKeys(BottomScreen.Explain e) {
         if (exKeys == null) return;
         exKeys.removeAllViews();
@@ -414,18 +653,17 @@ public final class BottomPanel extends Presentation {
         exKeys.setVisibility(show ? View.VISIBLE : View.GONE);
         if (!show) return;
         Context c = getContext();
-        int glyph = PUi.dp(c, 22);
-        boolean joined = false;   // the key before has no words of its own: this one is beside it (L R Areas)
+        boolean joined = false;
         for (String[] k : e.keys) {
-            ImageView g = new ImageView(c);
-            g.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            g.setImageDrawable(BottomScreen.keyGlyph(c, k[0], 22));
-            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(glyph, glyph);
-            if (exKeys.getChildCount() > 0) gp.setMarginStart(PUi.dp(c, joined ? 4 : 16));
-            exKeys.addView(g, gp);
+            boolean isShoulder = "L".equals(k[0]) || "R".equals(k[0]);
+            QlaunchHome.SwitchButtonGlyphView glyph = new QlaunchHome.SwitchButtonGlyphView(c, k[0], pal.ink, pal.bg);
+            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(
+                    PUi.dp(c, isShoulder ? 24f : 20f), PUi.dp(c, 20f));
+            if (exKeys.getChildCount() > 0) gp.setMarginStart(PUi.dp(c, joined ? 4 : 14));
+            exKeys.addView(glyph, gp);
             joined = k.length < 2 || k[1].isEmpty();
             if (!joined) {
-                TextView t = PUi.text(c, k[1], 14, R.color.bn_accent, 600);
+                TextView t = pal.text(c, k[1], 14f, pal.ink, false);
                 t.setSingleLine(true);
                 LinearLayout.LayoutParams tp = PUi.wrap();
                 tp.setMarginStart(PUi.dp(c, 6));
@@ -434,49 +672,76 @@ public final class BottomPanel extends Presentation {
         }
     }
 
-    /** Settings › About on this display: the app's peanut cracked open, big, the count, the way to the next milestone and the milestones around it */
+    /** Settings › About on bottom screen: Switch Native style with M PLUS 2, cyan progress bar, monochrome checkmarks. */
     private View crackedPage() {
         Context c = getContext();
+        int edgePx = PUi.dp(c, wide ? 24 : 16);
+        LinearLayout outer = column(c);
+        outer.setBackgroundColor(pal.bg);
+
+        LinearLayout headerWrap = column(c);
+        headerWrap.setPadding(edgePx, PUi.dp(c, wide ? 14 : 12), edgePx, 0);
+        LinearLayout headerRow = PUi.row(c);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        headerRow.setPadding(PUi.dp(c, 4), PUi.dp(c, 4), PUi.dp(c, 4), PUi.dp(c, 10));
+        View bar = pal.accentBar(c, 24);
+        LinearLayout.LayoutParams blp = (LinearLayout.LayoutParams) bar.getLayoutParams();
+        blp.setMarginEnd(PUi.dp(c, 12));
+        headerRow.addView(bar, blp);
+        headerRow.addView(pal.prismMark(c, 24));
+        TextView hTitle = pal.text(c, "About " + OnyxTheme.APP_NAME, wide ? 20 : 18.5f, pal.ink, true);
+        LinearLayout.LayoutParams hlp = PUi.weight();
+        hlp.setMarginStart(PUi.dp(c, 10));
+        headerRow.addView(hTitle, hlp);
+        headerWrap.addView(headerRow, PUi.fill());
+        headerWrap.addView(pal.rule(c, true));
+        outer.addView(headerWrap, PUi.fill());
+
+        ScrollView scroll = new ScrollView(c);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
         LinearLayout col = column(c);
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
-        FrameLayout disc = new FrameLayout(c);
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        g.setColor(PUi.col(c, R.color.bn_card));
-        g.setStroke(PUi.dp(c, 1), PUi.col(c, R.color.bn_card_stroke));
-        disc.setBackground(g);
-        disc.addView(new CrackedPeanut(c), new FrameLayout.LayoutParams(PUi.dp(c, 160), PUi.dp(c, 160), Gravity.CENTER));
-        col.addView(disc, new LinearLayout.LayoutParams(PUi.dp(c, 168), PUi.dp(c, 168)));
-        crCount = PUi.text(c, "", 32, R.color.bn_text, 800);
+        col.setGravity(Gravity.CENTER);
+        col.setPadding(edgePx + PUi.dp(c, 8), PUi.dp(c, 20), edgePx + PUi.dp(c, 8), PUi.dp(c, 20));
+        col.addView(pal.prismBadge(c, wide ? 88 : 72));
+
+        crCount = pal.text(c, "", 28, pal.ink, true);
         crCount.setFontFeatureSettings("tnum");
         crCount.setGravity(Gravity.CENTER);
-        PUi.add(col, crCount, 10, PUi.wrap());
+        PUi.add(col, crCount, 14, PUi.wrap());
+
         LinearLayout next = column(c);
         LinearLayout labels = PUi.row(c);
-        labels.addView(PUi.text(c, "Next", 13, R.color.bn_text_2, 600), PUi.weight());
-        crNext = PUi.text(c, "", 13, R.color.bn_text_2, 600);
+        labels.addView(pal.text(c, "Next milestone", 13, pal.ink2, false), PUi.weight());
+        crNext = pal.text(c, "", 13, pal.ink2, true);
         crNext.setFontFeatureSettings("tnum");
         labels.addView(crNext, PUi.wrap());
         next.addView(labels, PUi.fill());
+
         FrameLayout track = new FrameLayout(c);
-        track.setBackground(ThemeParts.surface(c, ThemeParts.Part.PILL, PUi.col(c, R.color.bn_tint), PUi.dp(c, 999), 0, 0));
+        track.setBackground(PUi.round(pal.well, PUi.dp(c, 999), pal.hairline, Math.max(1, PUi.dp(c, 1))));
         crFill = new View(c);
-        crFill.setBackground(ThemeParts.surface(c, ThemeParts.Part.PROGRESS, PUi.col(c, R.color.bn_banana), PUi.dp(c, 999), 0, 0));
+        crFill.setBackground(PUi.round(pal.cyan, PUi.dp(c, 999), 0, 0));
         crFill.setPivotX(0f);
-        track.addView(crFill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        track.addView(crFill, fill());
         track.setClipToOutline(true);
         track.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getHeight() / 2f); }
         });
         PUi.add(next, track, 6, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(c, 8)));
-        PUi.add(col, next, 12);
+        PUi.add(col, new MaxWidth(c, PUi.dp(c, 440), next), 14, PUi.fill());
+
         crChips = PUi.row(c);
         crChips.setGravity(Gravity.CENTER);
         PUi.add(col, crChips, 16, PUi.wrap());
-        return col;
+
+        scroll.addView(col, fill());
+        outer.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        return outer;
     }
 
-    /** The count and the milestones as they are now (also when a peanut cracks while the page shows) */
     private void bindCracked() {
         Context c = getContext();
         long n = Cracked.total(c);
@@ -487,17 +752,15 @@ public final class BottomPanel extends Presentation {
         crChips.removeAllViews();
         for (long m : CrackedCount.around(n)) {
             boolean reached = m <= n;
-            TextView t = PUi.text(c, AboutPage.number(m), 12, R.color.bn_text_2, 600);
+            TextView t = pal.text(c, AboutPage.number(m), 12f, reached ? pal.ink : pal.ink2, reached);
             t.setGravity(Gravity.CENTER_VERTICAL);
-            t.setPadding(PUi.dp(c, reached ? 8 : 10), PUi.dp(c, 5), PUi.dp(c, 10), PUi.dp(c, 5));
-            android.graphics.drawable.GradientDrawable bg = PUi.round(reached ? PUi.col(c, R.color.bn_tint) : android.graphics.Color.TRANSPARENT, PUi.dp(c, 999), 0, 0);
-            if (!reached) bg.setStroke(PUi.dp(c, 1), PUi.col(c, R.color.bn_card_stroke), PUi.dp(c, 4), PUi.dp(c, 3));
+            t.setPadding(PUi.dp(c, reached ? 9 : 11), PUi.dp(c, 5), PUi.dp(c, 11), PUi.dp(c, 5));
+            GradientDrawable bg = PUi.round(reached ? pal.surface : Color.TRANSPARENT, PUi.dp(c, 4), pal.hairline, Math.max(1, PUi.dp(c, 1)));
+            if (!reached) bg.setStroke(Math.max(1, PUi.dp(c, 1)), pal.hairline, PUi.dp(c, 4), PUi.dp(c, 3));
             t.setBackground(bg);
             if (reached) {
-                Drawable ok = Icons.get(c, "check", Icons.Ink.NORMAL);
-                if (ok != null) ok = ok.mutate();
+                Drawable ok = pal.monoPeanutsIcon(c, "check");
                 if (ok != null) {
-                    ok.setTint(PUi.col(c, R.color.bn_accent));
                     int s = PUi.dp(c, 14);
                     ok.setBounds(0, 0, s, s);
                     t.setCompoundDrawablesRelative(ok, null, null, null);
@@ -511,9 +774,6 @@ public final class BottomPanel extends Presentation {
         }
     }
 
-    /** A page of the app's own on this display (BottomScreen.Explain.view): the view it builds, in the column */
-    private FrameLayout viewBox;
-
     private View viewPage() {
         Context c = getContext();
         LinearLayout col = column(c);
@@ -522,99 +782,209 @@ public final class BottomPanel extends Presentation {
         return col;
     }
 
+    /** Switch Native Build Progress page on the bottom screen. */
     private View buildPage() {
         Context c = getContext();
-        LinearLayout col = column(c);
-        LinearLayout card = PUi.card(c);
+        int edgePx = PUi.dp(c, wide ? 24 : 16);
+        LinearLayout outer = column(c);
+        outer.setBackgroundColor(pal.bg);
+
+        LinearLayout headerWrap = column(c);
+        headerWrap.setPadding(edgePx, PUi.dp(c, wide ? 14 : 12), edgePx, 0);
         LinearLayout top = PUi.row(c);
-        buildTile = PUi.tile(c, "?", 52);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(PUi.dp(c, 4), PUi.dp(c, 4), PUi.dp(c, 4), PUi.dp(c, 10));
+
+        buildTile = PUi.tile(c, "?", 46);
         top.addView(buildTile);
+
         LinearLayout info = column(c);
         info.setPadding(PUi.dp(c, 14), 0, 0, 0);
-        buildName = PUi.text(c, "", 17, R.color.bn_text, 700);
+        buildName = pal.text(c, "", 18f, pal.ink, true);
         buildName.setMaxLines(2);
         buildName.setEllipsize(TextUtils.TruncateAt.END);
         info.addView(buildName);
-        buildStatus = PUi.text(c, "", 13, R.color.bn_accent, 600);
-        PUi.add(info, buildStatus, 2);
+        buildStatus = pal.text(c, "", 13f, pal.cyan, true);
+        PUi.add(info, buildStatus, 3);
         top.addView(info, PUi.weight());
-        card.addView(top);
-        buildBody = PUi.body(c, "");
-        PUi.add(card, buildBody, 12);
+
+        headerWrap.addView(top, PUi.fill());
+        headerWrap.addView(pal.rule(c, true));
+        outer.addView(headerWrap, PUi.fill());
+
+        ScrollView scroll = new ScrollView(c);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+        LinearLayout body = column(c);
+        body.setPadding(edgePx + PUi.dp(c, 8), PUi.dp(c, 18), edgePx + PUi.dp(c, 8), PUi.dp(c, 68));
+
+        buildBody = pal.text(c, "", 15f, pal.ink, false);
+        buildBody.setLineSpacing(0f, 1.35f);
+        body.addView(buildBody, PUi.fill());
+
         buildBar = Strip.card(c);
         buildBar.setMax(100);
-        PUi.add(card, buildBar, 10);
-        buildPct = PUi.small(c, "");
-        PUi.add(card, buildPct, 6);
+        PUi.add(body, buildBar, 14);
+
+        buildPct = pal.text(c, "", 13.5f, pal.ink2, true);
+        buildPct.setFontFeatureSettings("tnum");
+        PUi.add(body, buildPct, 6);
+
         buildStop = keyButton(c, "Y", "Stop build", v -> act(v, shownBuild == null ? null : shownBuild.stop, false));
         buildOff = keyButton(c, null, "Screens off", v -> act(v, shownBuild == null ? null : shownBuild.screensOff, false));
-        PUi.add(card, PUi.pair(c, buildStop, buildOff), 14);
+        PUi.add(body, PUi.pair(c, buildStop, buildOff), 18);
+
         buildOpen = keyButton(c, "A", "Open Builds", v -> act(v, shownBuild == null ? null : shownBuild.open, false));
-        PUi.add(card, buildOpen, 14);
-        col.addView(card);
-        return col;
+        PUi.add(body, buildOpen, 12);
+
+        FrameLayout centerWrap = new FrameLayout(c);
+        centerWrap.addView(new MaxWidth(c, PUi.dp(c, wide ? 860 : 560), body),
+                new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+        scroll.addView(centerWrap, fill());
+        outer.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        return outer;
     }
 
-    /** TONAL button, face button and label centred; key null: no letter */
-    private static PUi.Action keyButton(Context c, String key, String label, View.OnClickListener l) {
+    /** Switch-styled bordered button with strictly monochrome black/white keycaps (zero blue icons). */
+    private PUi.Action keyButton(Context c, String key, String label, View.OnClickListener l) {
         PUi.Action b = PUi.action(c, 0, label, PUi.Kind.TONAL, l);
         b.setMinimumHeight(PUi.dp(c, 48));
-        b.setBackground(ThemeParts.pressable(c, ThemeParts.Part.BUTTON, PUi.col(c, R.color.bn_tint), PUi.dp(c, 14), 0, 0));
+        b.setBackground(PUi.ripple(c, pal.panelSurface(c, 6)));
         b.label.setTextSize(15);
-        b.label.setTypeface(PUi.face(600));
+        b.label.setTypeface(pal.fontBold);
+        b.label.setTextColor(pal.ink);
         setKey(b, key);
         return b;
     }
 
-    private static void setKey(PUi.Action b, String key) { setKey(b, key, 0); }
+    private void setKey(PUi.Action b, String key) { setKey(b, key, 0); }
 
-    /** With a controller its face button; without, the app's icon for the action (none: the label alone) */
-    private static void setKey(PUi.Action b, String key, int iconRes) {
+    private void setKey(PUi.Action b, String key, int iconRes) {
         Context c = b.getContext();
         boolean primary = b.kind == PUi.Kind.PRIMARY;
         Drawable d = null;
-        if (key != null) d = new KeyGlyph(c, key, PUi.col(c, primary ? R.color.bn_on_banana : R.color.bn_text), PUi.col(c, primary ? R.color.bn_banana : R.color.bn_tint));
-        else if (iconRes != 0) { d = c.getDrawable(iconRes).mutate(); d.setTint(b.label.getCurrentTextColor()); }
+        if (key != null) {
+            int discCol = primary ? pal.onCyan : pal.iconInk;
+            int cutCol = primary ? pal.cyan : pal.surface;
+            d = new KeyGlyph(c, key, discCol, cutCol);
+        } else if (iconRes != 0) {
+            Drawable raw = c.getDrawable(iconRes);
+            if (raw != null) {
+                d = raw.mutate();
+                d.setTint(primary ? pal.onCyan : pal.iconInk);
+                d.setTintMode(PorterDuff.Mode.SRC_IN);
+            }
+        }
         b.icon.setImageDrawable(d);
         b.icon.setVisibility(d == null ? View.GONE : View.VISIBLE);
     }
 
-    /** A controller came or went: face buttons, or the app's icons for touch */
     void setPad(boolean on) {
         if (on == pad) return;
         pad = on;
-        if (page == EXPLAIN) bindKeys(shownExplain);   // a game's page: its keys come and go with the controller
-        if (stage == null) return;   // build() applies it
-        View[] v = {cardPrimary.icon, cardSecond.icon, buildStop.icon, buildOpen.icon, settingsBtn};
+        if (page == EXPLAIN) bindKeys(shownExplain);
+        if (stage == null) return;
+        View[] v = {cardPrimary.icon, cardSecond.icon, buildStop.icon, buildOpen.icon, hintPromptWrap};
         if (!Motion.on() || !stage.isShown()) { applyKeys(); return; }
-        for (View x : v) { x.animate().cancel(); x.animate().alpha(0f).setDuration(Motion.SNAP); }
-        stage.postDelayed(() -> { applyKeys(); for (View x : v) x.animate().alpha(1f).setDuration(Motion.FOCUS); }, Motion.SNAP);
+        for (View x : v) if (x != null) { x.animate().cancel(); x.animate().alpha(0f).setDuration(Motion.SNAP); }
+        stage.postDelayed(() -> {
+            applyKeys();
+            for (View x : v) if (x != null) x.animate().alpha(1f).setDuration(Motion.FOCUS);
+        }, Motion.SNAP);
     }
 
     private void applyKeys() {
-        if (cardPrimary == null || settingsBtn == null) return;
+        if (cardPrimary == null || hintPromptWrap == null) return;
         setKey(cardPrimary, pad ? "A" : null, shownCard != null ? shownCard.primaryIcon : 0);
         setKey(cardSecond, pad ? "Y" : null);
         setKey(buildStop, pad ? "Y" : null);
         setKey(buildOpen, pad ? "A" : null);
+
         Context c = getContext();
-        int ink = settingsBtn.getCurrentTextColor();
-        Drawable d = pad ? BottomScreen.settingsGlyph(c, 22) : c.getDrawable(R.drawable.ic_settings).mutate();
-        if (!pad) d.setTint(ink);
-        int s = PUi.dp(c, 22);
-        d.setBounds(0, 0, s, s);
-        settingsBtn.setCompoundDrawablesRelative(d, null, null, null);
+        hintPromptWrap.removeAllViews();
+        if (pad) {
+            hintPromptWrap.addView(pal.keyPrompt(c, "X", "Settings", pal.ink, pal.bg, BottomScreen::settings), PUi.wrap());
+        } else {
+            LinearLayout touchBtn = PUi.row(c);
+            touchBtn.setGravity(Gravity.CENTER_VERTICAL);
+            touchBtn.setPadding(PUi.dp(c, 8), PUi.dp(c, 4), PUi.dp(c, 8), PUi.dp(c, 4));
+            touchBtn.setClickable(true);
+            touchBtn.setOnClickListener(v -> { Haptics.play(v, Haptics.Word.TICK); BottomScreen.settings(); });
+
+            ImageView gear = new ImageView(c);
+            gear.setImageDrawable(pal.monoDrawable(c, R.drawable.ic_settings));
+            gear.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            gear.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            touchBtn.addView(gear, new LinearLayout.LayoutParams(PUi.dp(c, 20), PUi.dp(c, 20)));
+
+            TextView lbl = pal.text(c, "Settings", 14.5f, pal.ink, false);
+            LinearLayout.LayoutParams lp = PUi.wrap();
+            lp.setMarginStart(PUi.dp(c, 7));
+            touchBtn.addView(lbl, lp);
+            hintPromptWrap.addView(touchBtn, PUi.wrap());
+        }
     }
 
     // ---- Pages ----
 
-    /** onHome: with the Settings hint */
-    void showLogo(boolean onHome) {
+    /** Home game hover showcase (full-bleed cropped hero/banner + marquee logo + smooth crossfade). */
+    void showShowcase(BottomScreen.Hover h) {
+        if (showcase == null || h == null) return;
+        setHint(false);
+        boolean alreadyShowcase = page == SHOWCASE;
+        showcase.bind(h, alreadyShowcase);
+        if (!alreadyShowcase) switchTo(SHOWCASE);
+    }
+
+    /** Live build progress update for a showcased game tile. */
+    void updateHoverProgress(String titleId, int percent) {
+        if (showcase != null) showcase.updateBuildProgress(titleId, percent);
+    }
+
+    /** Switch standby / non-game Home focus context (All Software button, dock icons, user avatars). */
+    void showLogo(boolean onHome, BottomScreen.HoverContext ctx) {
         setHint(onHome);
+        bindLogoContext(ctx);
         switchTo(LOGO);
     }
 
-    /** Another game slides in from where the D-pad went; the same one updates in place */
+    private void bindLogoContext(BottomScreen.HoverContext ctx) {
+        if (logoBrandBox == null || logoContextBox == null) return;
+        boolean hasCtx = ctx != null && ctx.title != null && !ctx.title.isEmpty();
+        boolean changed = (hasCtx != (shownCtx != null && shownCtx.title != null && !shownCtx.title.isEmpty()))
+                || (hasCtx && shownCtx != null && !ctx.title.equals(shownCtx.title));
+        shownCtx = hasCtx ? ctx : null;
+
+        View show = hasCtx ? logoContextBox : logoBrandBox;
+        View hide = hasCtx ? logoBrandBox : logoContextBox;
+
+        if (hasCtx) {
+            logoCtxTitle.setText(ctx.title);
+            logoCtxSubtitle.setText(ctx.subtitle == null ? "" : ctx.subtitle);
+            logoCtxSubtitle.setVisibility(ctx.subtitle == null || ctx.subtitle.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+
+        boolean animate = changed && page == LOGO && Motion.on() && stage != null && stage.isShown();
+        show.animate().cancel();
+        hide.animate().cancel();
+        if (!animate) {
+            hide.setVisibility(View.GONE);
+            hide.setAlpha(1f);
+            show.setVisibility(View.VISIBLE);
+            show.setAlpha(1f);
+            show.setTranslationY(0f);
+            return;
+        }
+        hide.setVisibility(View.GONE);
+        hide.setAlpha(1f);
+        show.setVisibility(View.VISIBLE);
+        show.setAlpha(0f);
+        show.setTranslationY(PUi.dp(getContext(), 6));
+        show.animate().alpha(1f).translationY(0f).setDuration(Motion.FOCUS).setInterpolator(Motion.OUT).start();
+    }
+
     void showCard(BottomScreen.Card k) {
         setHint(cardFits());
         boolean other = shownCard != null && !shownCard.titleId.equals(k.titleId);
@@ -626,9 +996,9 @@ public final class BottomPanel extends Presentation {
     private void slide(BottomScreen.Card k) {
         boolean underWay = slidingTo != null;
         slidingTo = k;
-        if (underWay) return;   // the slide out binds the newest
+        if (underWay) return;
         BottomScreen.Card from = shownCard;
-        int dx = 0, dy = 1;   // unknown: a small rise
+        int dx = 0, dy = 1;
         if (from != null && from.pos >= 0 && k.pos >= 0 && from.pos != k.pos) {
             int cols = Math.max(1, k.cols);
             if (from.pos / cols != k.pos / cols) dy = k.pos > from.pos ? 1 : -1;
@@ -661,7 +1031,7 @@ public final class BottomPanel extends Presentation {
         ((LinearLayout.LayoutParams) cardLine1.getLayoutParams()).leftMargin = hasComp ? PUi.dp(c, 8) : 0;
         String l1 = ready ? (hasComp ? "Companion " + k.companion : "") : toBuild ? k.found : "This app version does not include this game.";
         long last = Math.max(k.played, k.play == null ? 0 : k.play.last);
-        boolean stats = ready && last > 0;   // the tiles say when it was last played; before any play, nothing
+        boolean stats = ready && last > 0;
         cardStats.setVisibility(stats ? View.VISIBLE : View.GONE);
         if (stats) {
             String none = "\u2014";
@@ -669,7 +1039,7 @@ public final class BottomPanel extends Presentation {
             statValue[1].setText(k.play == null || k.play.lastRun <= 0 ? none : dev.peanuts.launch.PlayLedger.compact(k.play.lastRun));
             statValue[2].setText(playedShort(last));
         }
-        String l2 = ready ? (k.update != null ? k.update : stats ? "" : played(k.played)) : toBuild ? k.space : "";   // a newer update or add-ons found say so first
+        String l2 = ready ? (k.update != null ? k.update : stats ? "" : played(k.played)) : toBuild ? k.space : "";
         setLine(cardLine1, cardLine1Row, l1);
         setLine(cardLine2, cardLine2, l2);
         cardPrimary.setVisibility(k.primary != null ? View.VISIBLE : View.GONE);
@@ -688,7 +1058,6 @@ public final class BottomPanel extends Presentation {
         cardBox.setTranslationY(0f);
     }
 
-    /** A cover's art landed after its card showed */
     void icon(String titleId, Bitmap b) {
         if (shownCard != null && shownCard.titleId.equals(titleId)) { shownCard.icon = b; Motion.cover(cardTile, b); }
         if (shownBuild != null && shownBuild.titleId.equals(titleId)) { shownBuild.icon = b; Motion.cover(buildTile, b); }
@@ -705,29 +1074,25 @@ public final class BottomPanel extends Presentation {
         switchTo(BUILD);
     }
 
-    /** Progress in place, no layout */
     void updateBuild(BottomScreen.BuildInfo b) {
-        Context c = getContext();
         boolean fresh = shownBuild == null || page != BUILD;
         shownBuild = b;
         swap(buildStatus, b.step);
-        buildStatus.setTextColor(PUi.col(c, b.failed ? R.color.bn_danger : R.color.bn_accent));
+        buildStatus.setTextColor(b.failed ? pal.danger : pal.cyan);
         buildBody.setText(b.body);
         buildBar.setVisibility(b.failed ? View.GONE : View.VISIBLE);
         buildBar.setIndeterminate(b.indeterminate);
         if (!b.indeterminate) Motion.progress(buildBar, b.percent, fresh);
         buildPct.setVisibility(b.failed || b.indeterminate ? View.GONE : View.VISIBLE);
         buildPct.setText(b.percent + " %");
-        // running: Stop and Screens off; stopped or not ours: Open Builds
         ((View) buildStop.getParent()).setVisibility(b.failed ? View.GONE : View.VISIBLE);
         buildStop.setVisibility(b.stop != null ? View.VISIBLE : View.GONE);
-        buildOpen.setVisibility(b.open != null ? View.VISIBLE : View.GONE);   // Builds: its steps and the time left while it runs, why it stopped after
+        buildOpen.setVisibility(b.open != null ? View.VISIBLE : View.GONE);
     }
 
-    /** Settings: what the focus is on. Another row or section crossfades in; the same one (its value changed) updates in place */
     void showExplain(BottomScreen.Explain e) {
         setHint(false);
-        if (e.view != null) {   // a view of its own: an equal key replaces it in place, another one crossfades in
+        if (e.view != null) {
             boolean same = page == VIEW && shownExplain != null && e.key != null && e.key.equals(shownExplain.key);
             shownExplain = e;
             View v = null;
@@ -737,7 +1102,7 @@ public final class BottomPanel extends Presentation {
             if (!same) switchTo(VIEW);
             return;
         }
-        if (e.cracked >= 0) {   // About: its own page, kept up to date while it shows
+        if (e.cracked >= 0) {
             shownExplain = e;
             bindCracked();
             Cracked.listen(getContext(), crUpdate);
@@ -749,56 +1114,78 @@ public final class BottomPanel extends Presentation {
         boolean fade = page == EXPLAIN && !same && Motion.on() && stage.isShown();
         if (!fade) { bindExplain(e); switchTo(EXPLAIN); return; }
         shownExplain = e;
-        exCard.animate().cancel();
-        exCard.animate().alpha(0f).setDuration(Motion.SNAP).withEndAction(() -> {
+        exBody.animate().cancel();
+        exBody.animate().alpha(0f).setDuration(Motion.SNAP).withEndAction(() -> {
             if (shownExplain != e) return;
             bindExplain(e);
-            exCard.animate().alpha(1f).setDuration(Motion.FOCUS).setInterpolator(Motion.OUT);
+            exBody.animate().alpha(1f).setDuration(Motion.FOCUS).setInterpolator(Motion.OUT);
         });
     }
 
     private void bindExplain(BottomScreen.Explain e) {
         Context c = getContext();
         shownExplain = e;
-        exCard.animate().cancel();   // a fade still running (another explanation came while it went out) would take the card back to nothing
-        exCard.setAlpha(1f);
-        exIcon.setImageDrawable(Icons.get(c, e.icon, Icons.Ink.NORMAL));
+        exBody.animate().cancel();
+        exBody.setAlpha(1f);
+
+        Drawable iconDr = pal.monoPeanutsIcon(c, e.icon);
+        exIcon.setImageDrawable(iconDr);
+        exIcon.setVisibility(iconDr != null ? View.VISIBLE : View.GONE);
+
         exTitle.setText(e.title);
-        exPlace.setText(e.place);
-        exPlace.setVisibility(e.place == null || e.place.isEmpty() ? View.GONE : View.VISIBLE);
+        boolean hasPlace = e.place != null && !e.place.isEmpty();
+        exPlace.setText(hasPlace ? e.place : "");
+        exPlace.setVisibility(hasPlace ? View.VISIBLE : View.GONE);
+        exFooterPlace.setText(hasPlace ? e.place : OnyxTheme.APP_NAME);
+
         exText.setText(e.text);
         exText.setVisibility(e.text == null || e.text.isEmpty() ? View.GONE : View.VISIBLE);
+
         boolean row = e.rows == null;
-        exSwitch.setVisibility(row && e.on != null ? View.VISIBLE : View.GONE);
-        if (e.on != null) exSwitch.select(e.on ? 1 : 0);
+        exSwitchWrap.setVisibility(row && e.on != null ? View.VISIBLE : View.GONE);
+        if (e.on != null) updateSwitchSeg(e.on);
+
         boolean now = row && e.on == null && e.value != null && e.value.length() > 0;
         exNowBox.setVisibility(now ? View.VISIBLE : View.GONE);
         if (now) exNow.setText(e.value);
+
         exChips.setVisibility(row && e.deflt != null ? View.VISIBLE : View.GONE);
-        if (e.deflt != null) exDefault.setText("App default: " + e.deflt);
+        if (e.deflt != null) exDefault.setText("Default: " + e.deflt);
+
         bindKeys(e);
+
         exList.removeAllViews();
         exList.setVisibility(row ? View.GONE : View.VISIBLE);
-        if (!row) for (CharSequence[] r : e.rows) {
-            LinearLayout l = column(c);
-            l.setPadding(0, PUi.dp(c, 8), 0, 0);
-            TextView t = PUi.text(c, r[0], 14, R.color.bn_text, 600);
-            t.setSingleLine(true);
-            t.setEllipsize(TextUtils.TruncateAt.END);
-            l.addView(t);
-            if (r.length > 1 && r[1] != null && r[1].length() > 0) {
-                TextView v = PUi.text(c, r[1], 13, R.color.bn_text_2, 400);
-                v.setSingleLine(true);
-                v.setEllipsize(TextUtils.TruncateAt.END);
-                l.addView(v);
+        if (!row) {
+            for (int i = 0; i < e.rows.size(); i++) {
+                CharSequence[] r = e.rows.get(i);
+                if (i == 0) exList.addView(pal.rule(c, false));
+                LinearLayout line = PUi.row(c);
+                line.setGravity(Gravity.CENTER_VERTICAL);
+                line.setPadding(PUi.dp(c, 4), PUi.dp(c, 10), PUi.dp(c, 4), PUi.dp(c, 10));
+
+                TextView t = pal.text(c, r[0], 14.5f, pal.ink, false);
+                t.setSingleLine(true);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                line.addView(t, PUi.weight());
+
+                if (r.length > 1 && r[1] != null && r[1].length() > 0) {
+                    TextView v = pal.text(c, r[1], 13.5f, pal.ink2, false);
+                    v.setSingleLine(true);
+                    v.setEllipsize(TextUtils.TruncateAt.END);
+                    v.setMaxWidth(PUi.dp(c, wide ? 320 : 180));
+                    LinearLayout.LayoutParams vp = PUi.wrap();
+                    vp.setMarginStart(PUi.dp(c, 14));
+                    line.addView(v, vp);
+                }
+                exList.addView(line, PUi.fill());
+                exList.addView(pal.rule(c, false));
             }
-            exList.addView(l);
         }
     }
 
-    /** Play: the card's cover grows into the start page */
     void showLaunch(String titleId, String name, Bitmap icon, CharSequence step) {
-        if (page == LAUNCH && titleId.equals(launchId)) return;   // already on its way
+        if (page == LAUNCH && titleId.equals(launchId)) return;
         launchId = titleId;
         start.bind(name, icon);
         start.status(step);
@@ -817,7 +1204,7 @@ public final class BottomPanel extends Presentation {
         int[] from = new int[2];
         cardTile.getLocationInWindow(from);
         float fromW = cardTile.getWidth();
-        long wait = LaunchLift.armed(titleId) ? Motion.FOCUS : 0;   // Home's cover lifts first (LaunchPose): both screens' covers land together
+        long wait = LaunchLift.armed(titleId) ? Motion.FOCUS : 0;
         View out = pages[page];
         page = LAUNCH;
         out.animate().cancel();
@@ -827,7 +1214,7 @@ public final class BottomPanel extends Presentation {
         start.setTranslationY(0f);
         start.setVisibility(View.VISIBLE);
         info.setAlpha(0f);
-        tile.setAlpha(0f);   // until it sits over the card's
+        tile.setAlpha(0f);
         tile.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
                 tile.getViewTreeObserver().removeOnPreDrawListener(this);
@@ -847,32 +1234,38 @@ public final class BottomPanel extends Presentation {
         });
     }
 
-    /** Crossfade (cut under reduced motion); the incoming page rises a little */
     private void switchTo(int next) {
         if (pages == null || next == page) return;
         if (next != CRACKED) Cracked.unlisten(crUpdate);
+        if (page == SHOWCASE && next != SHOWCASE && showcase != null) showcase.stopAnimations();
         View in = pages[next];
         View out = page >= 0 ? pages[page] : null;
         if (page == LAUNCH && next != LAUNCH) start.setAnimating(false);
         page = next;
-        boolean fade = (Motion.on() || next == LAUNCH && Motion.fades()) && stage.isShown();   // a game's start page fades in under reduced motion too
+        boolean fade = (Motion.on() || next == LAUNCH && Motion.fades()) && stage.isShown();
         in.animate().cancel();
         in.setVisibility(View.VISIBLE);
         if (out != null) {
             out.animate().cancel();
-            if (fade) out.animate().alpha(0f).setDuration(Motion.EXIT).withLayer().withEndAction(() -> { if (pages != null && pages[page] != out) { out.setVisibility(View.GONE); out.setAlpha(1f); } });
+            if (fade) out.animate().alpha(0f).setDuration(Motion.EXIT).withLayer().withEndAction(() -> {
+                if (pages != null && pages[page] != out) { out.setVisibility(View.GONE); out.setAlpha(1f); }
+            });
             else { out.setAlpha(1f); out.setVisibility(View.GONE); }
         }
         if (fade) {
             in.setAlpha(0f);
-            in.setTranslationY(PUi.dp(getContext(), 10));
+            float rise = next == SHOWCASE ? 0f : PUi.dp(getContext(), 8);
+            in.setTranslationY(rise);
             in.animate().alpha(1f).translationY(0f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).withLayer();
-        } else { in.setAlpha(1f); in.setTranslationY(0f); }
+        } else {
+            in.setAlpha(1f);
+            in.setTranslationY(0f);
+        }
     }
 
     private void setHint(boolean on) {
         boolean show = on && tall;
-        if (hint == null || hintOn == show) return;   // not its visibility: it stays visible while it fades out
+        if (hint == null || hintOn == show) return;
         hintOn = show;
         hint.animate().cancel();
         if (show) {
@@ -885,7 +1278,6 @@ public final class BottomPanel extends Presentation {
 
     // ---- Pieces ----
 
-    /** New text fades in; the same text is left alone */
     private static void swap(TextView t, CharSequence s) {
         if (TextUtils.equals(t.getText().toString(), s.toString())) return;
         t.animate().cancel();
@@ -899,33 +1291,31 @@ public final class BottomPanel extends Presentation {
         r.run();
     }
 
-    /** The cover's own mark: ✓ in a leaf circle, or its pill */
     private void stateMark(Context c, BottomScreen.Card k) {
         cardMark.removeAllViews();
         if (cardState.getParent() != null) ((ViewGroup) cardState.getParent()).removeView(cardState);
         if (k.kind == BottomScreen.Card.K_READY) {
-            TextView ok = PUi.text(c, "✓", 12, R.color.bn_on_leaf, 700);
+            TextView ok = pal.text(c, "\u2713", 12, PUi.col(c, R.color.bn_on_leaf), true);
             ok.setGravity(Gravity.CENTER);
-            ok.setIncludeFontPadding(false);
-            ok.setBackground(PUi.round(PUi.col(c, R.color.bn_leaf), PUi.dp(c, 999), 0, 0));
+            ok.setBackground(PUi.round(pal.leaf, PUi.dp(c, 999), 0, 0));
             ok.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            cardMark.addView(ok, new LinearLayout.LayoutParams(PUi.dp(c, 22), PUi.dp(c, 22)));
+            cardMark.addView(ok, new LinearLayout.LayoutParams(PUi.dp(c, 20), PUi.dp(c, 20)));
             cardState.setText(k.state);
             LinearLayout.LayoutParams lp = PUi.wrap();
             lp.leftMargin = PUi.dp(c, 8);
             cardMark.addView(cardState, lp);
-        } else if (k.queued) {   // waits in the build queue (issue #348): the cover's quiet pill
-            TextView pill = PUi.text(c, k.state, 12, R.color.bn_text_2, 700);
+        } else if (k.queued) {
+            TextView pill = pal.text(c, k.state, 12, pal.ink2, true);
             pill.setSingleLine(true);
-            pill.setBackground(ThemeParts.surface(c, ThemeParts.Part.PILL, PUi.col(c, R.color.bn_card), PUi.dp(c, 999), PUi.col(c, R.color.bn_card_stroke), Math.max(1, PUi.dp(c, 1))));
-            pill.setPadding(PUi.dp(c, 10), PUi.dp(c, 5), PUi.dp(c, 10), PUi.dp(c, 5));
+            pill.setBackground(pal.panelSurface(c, 4));
+            pill.setPadding(PUi.dp(c, 10), PUi.dp(c, 4), PUi.dp(c, 10), PUi.dp(c, 4));
             cardMark.addView(pill, PUi.wrap());
         } else {
             boolean danger = k.kind == BottomScreen.Card.K_NO_PROFILE || !"Build needed".equals(k.state);
-            TextView pill = PUi.text(c, k.state, 12, danger ? R.color.bn_danger : R.color.bn_on_banana, 700);
+            TextView pill = pal.text(c, k.state, 12, danger ? pal.danger : pal.onCyan, true);
             pill.setSingleLine(true);
-            pill.setBackground(ThemeParts.surface(c, danger ? ThemeParts.Part.PILL : ThemeParts.Part.PRIMARY, PUi.col(c, danger ? R.color.bn_danger_tint : R.color.bn_banana), PUi.dp(c, 999), 0, 0));
-            pill.setPadding(PUi.dp(c, 10), PUi.dp(c, 5), PUi.dp(c, 10), PUi.dp(c, 5));
+            pill.setBackground(PUi.round(danger ? pal.dangerTint : pal.cyan, PUi.dp(c, 4), 0, 0));
+            pill.setPadding(PUi.dp(c, 10), PUi.dp(c, 4), PUi.dp(c, 10), PUi.dp(c, 4));
             cardMark.addView(pill, PUi.wrap());
         }
         cardMark.setContentDescription(k.state);
@@ -937,7 +1327,6 @@ public final class BottomPanel extends Presentation {
         row.setVisibility(has ? View.VISIBLE : View.GONE);
     }
 
-    /** Letter first, then the art */
     private static void setTile(TextView tile, String name, Bitmap icon) {
         String n = name == null ? "" : name.trim();
         tile.setText(n.isEmpty() ? "?" : n.substring(0, n.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT));
@@ -945,26 +1334,25 @@ public final class BottomPanel extends Presentation {
         if (icon != null) PUi.tileIcon(tile, icon);
     }
 
-    /** Three stat tiles side by side, a value over its label: Total, Last run, Last played */
     private LinearLayout stats(Context c) {
         LinearLayout row = PUi.row(c);
         String[] labels = {"TOTAL", "LAST RUN", "LAST PLAYED"};
         for (int i = 0; i < 3; i++) {
             LinearLayout t = column(c);
             t.setGravity(Gravity.CENTER_HORIZONTAL);
-            t.setPadding(PUi.dp(c, 6), PUi.dp(c, 10), PUi.dp(c, 6), PUi.dp(c, 9));
-            t.setBackground(PUi.round(PUi.col(c, R.color.bn_bg), PUi.dp(c, 10), 0, 0));
-            TextView v = PUi.text(c, "", 18, i == 0 ? R.color.bn_accent : R.color.bn_text, 700);
-            v.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
+            t.setPadding(PUi.dp(c, 6), PUi.dp(c, 9), PUi.dp(c, 6), PUi.dp(c, 8));
+            t.setBackground(PUi.round(pal.bg, PUi.dp(c, 4), pal.hairline, Math.max(1, PUi.dp(c, 1))));
+            TextView v = pal.text(c, "", 16.5f, i == 0 ? pal.cyan : pal.ink, true);
+            v.setFontFeatureSettings("tnum");
             v.setSingleLine(true);
             v.setGravity(Gravity.CENTER);
             statValue[i] = v;
             t.addView(v);
-            TextView l = PUi.text(c, labels[i], 11, R.color.bn_text_2, 600);
+            TextView l = pal.text(c, labels[i], 10.5f, pal.ink2, false);
             l.setLetterSpacing(0.08f);
             l.setSingleLine(true);
             l.setGravity(Gravity.CENTER);
-            PUi.add(t, l, 2);
+            PUi.add(t, l, 3);
             LinearLayout.LayoutParams lp = PUi.weight();
             if (i > 0) lp.leftMargin = PUi.dp(c, 8);
             row.addView(t, lp);
@@ -972,7 +1360,6 @@ public final class BottomPanel extends Presentation {
         return row;
     }
 
-    /** "TODAY", "YESTERDAY", "3D AGO", else the date ("NOV 14") */
     private static String playedShort(long at) {
         Calendar now = Calendar.getInstance(), then = Calendar.getInstance();
         then.setTimeInMillis(at);
@@ -980,10 +1367,9 @@ public final class BottomPanel extends Presentation {
         if (days <= 0) return "TODAY";
         if (days == 1) return "YESTERDAY";
         if (days < 7) return days + "D AGO";
-        return new java.text.SimpleDateFormat("MMM d", java.util.Locale.US).format(new java.util.Date(at)).toUpperCase(java.util.Locale.US);
+        return new java.text.SimpleDateFormat("MMM d", Locale.US).format(new java.util.Date(at)).toUpperCase(Locale.US);
     }
 
-    /** "Last played yesterday" and the like; empty if never */
     private static String played(long at) {
         if (at <= 0) return "";
         Calendar now = Calendar.getInstance(), then = Calendar.getInstance();
@@ -1001,21 +1387,11 @@ public final class BottomPanel extends Presentation {
         return (int) Math.round((y.getTimeInMillis() - x.getTimeInMillis()) / 86_400_000d);
     }
 
-    /** The covers' two-screen companion badge */
-    private static View companionBadge(Context c) {
-        LinearLayout v = column(c);
-        v.setGravity(Gravity.CENTER);
-        v.setBackground(PUi.round(PUi.col(c, R.color.bn_leaf), PUi.dp(c, 6), 0, 0));
-        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        for (int i = 0; i < 2; i++) {
-            View s = new View(c);
-            s.setBackground(PUi.round(PUi.col(c, R.color.bn_on_leaf), PUi.dp(c, 1), 0, 0));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(PUi.dp(c, 12), PUi.dp(c, 5));
-            if (i > 0) lp.topMargin = PUi.dp(c, 2);
-            v.addView(s, lp);
-        }
-        v.setLayoutParams(new LinearLayout.LayoutParams(PUi.dp(c, 22), PUi.dp(c, 22)));
-        return v;
+    /** Crisp monochrome Dual-Screen companion badge (black in Light mode, white in Dark mode). */
+    private View companionBadge(Context c) {
+        DualScreenBadge.GlyphView g = new DualScreenBadge.GlyphView(c, pal.iconInk);
+        g.setLayoutParams(new LinearLayout.LayoutParams(PUi.dp(c, 18), PUi.dp(c, 18)));
+        return g;
     }
 
     private static LinearLayout column(Context c) {
@@ -1030,7 +1406,7 @@ public final class BottomPanel extends Presentation {
 
     private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
 
-    /** Face button: a letter cut out of a disc, or with a PlayStation pad its shape (PadGlyphs: the pad in use decides, when the glyph is made) */
+    /** Face button: a letter cut out of a disc, or with a PlayStation pad its shape. */
     public static final class KeyGlyph extends Drawable {
         private final Paint disc = new Paint(Paint.ANTI_ALIAS_FLAG), letter = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final String key;
@@ -1047,7 +1423,7 @@ public final class BottomPanel extends Presentation {
             size = PUi.dp(c, diameterDp);
             disc.setColor(ink);
             letter.setColor(cut);
-            letter.setTypeface(Typeface.create(Typeface.SANS_SERIF, 800, false));
+            letter.setTypeface(Typeface.create(OnyxTheme.switchFont(c), Typeface.BOLD));
             letter.setTextSize(PUi.dp(c, 12f * diameterDp / 22 * (this.key.length() > 1 && !isShape() ? 0.8f : 1f)));
             letter.setTextAlign(Paint.Align.CENTER);
             line.setColor(cut);

@@ -570,6 +570,7 @@ public final class QlaunchHome {
                 if (footerOptWrap[0] != null) footerOptWrap[0].setVisibility(View.GONE);
                 currentPrimaryAction[0] = cb.onAllSoftware;
                 currentOptionsAction[0] = null;
+                dev.peanuts.ui.BottomScreen.clearHover(a);
                 return;
             }
             int idx = Math.max(0, Math.min(homeItems.size() - 1, selIdx[0]));
@@ -583,10 +584,11 @@ public final class QlaunchHome {
             titleCloud.setVisibility(needsBuild ? View.VISIBLE : View.GONE);
             titleTv.setText(cur.name);
 
+            int livePct = cur.buildPercent;
             if (cur.building) {
                 Integer p = liveBuildPct.get(cur.titleId);
-                int pct = p != null ? p : cur.buildPercent;
-                titleSub.setText(pct > 0 ? "Building · " + pct + "%" : "Building…");
+                livePct = p != null ? p : cur.buildPercent;
+                titleSub.setText(livePct > 0 ? "Building · " + livePct + "%" : "Building…");
                 titleSub.setVisibility(View.VISIBLE);
             } else if (needsBuild) {
                 titleSub.setText("Build needed");
@@ -599,10 +601,14 @@ public final class QlaunchHome {
             currentPrimaryAction[0] = cur.onStart;
             currentOptionsAction[0] = cur.onOptions;
             activeOptionsAction = cur.onOptions;
+            dev.peanuts.ui.BottomScreen.hoverGame(a, cur.titleId, cur.name, cur.icon,
+                    cur.actionLabel, cur.statusTag, cur.ready, cur.building, livePct, cur.supported,
+                    cur.onStart, cur.onOptions);
         };
 
         final java.util.function.BiConsumer<String, Integer> buildProgressHook = (tid, pct) -> {
             liveBuildPct.put(tid, pct);
+            dev.peanuts.ui.BottomScreen.hoverBuildProgress(tid, pct);
             if (!root.isAttachedToWindow() || homeItems.isEmpty()) return;
             int idx = Math.max(0, Math.min(homeItems.size() - 1, selIdx[0]));
             Item cur = homeItems.get(idx);
@@ -671,6 +677,9 @@ public final class QlaunchHome {
                     };
                     currentOptionsAction[0] = null;
                     activeOptionsAction = null;
+                    dev.peanuts.ui.BottomScreen.hoverContext(a, u.name + "'s Page",
+                            isActive ? "Active user profile. View play activity, avatar, and saved data."
+                                    : "Switch active user profile to " + u.name + ".", "user");
                     if (focusFeedbackReady[0]) {
                         OnyxSounds.playDock(a);
                         Haptics.play(v, Haptics.Word.TICK);
@@ -888,6 +897,8 @@ public final class QlaunchHome {
                 currentOptionsAction[0] = null;
                 activeOptionsAction = null;
                 glideTitleAndScroll.accept(v, true);
+                dev.peanuts.ui.BottomScreen.hoverContext(a, "All Software",
+                        "Browse every title in your library, filter by build state, or organize groups.", "all");
                 if (focusFeedbackReady[0]) {
                     if (suppressNextNavSound[0]) {
                         suppressNextNavSound[0] = false;
@@ -1173,6 +1184,7 @@ public final class QlaunchHome {
                     currentPrimaryAction[0] = da.run;
                     currentOptionsAction[0] = null;
                     activeOptionsAction = null;
+                    dev.peanuts.ui.BottomScreen.hoverContext(a, da.label, dockDescription(da.kind), "dock");
                     if (focusFeedbackReady[0]) {
                         OnyxSounds.playDock(a);
                         Haptics.play(v, Haptics.Word.TICK);
@@ -1934,6 +1946,18 @@ public final class QlaunchHome {
         }
     }
 
+    private static String dockDescription(int kind) {
+        switch (kind) {
+            case DockGlyph.ONLINE: return "Open All Software to browse, sort, and manage your library.";
+            case DockGlyph.NEWS: return "Search for titles across your installed and discovered software.";
+            case DockGlyph.ESHOP: return "Browse all Switch 1 and Switch 2 titles supported by Prism Native.";
+            case DockGlyph.ALBUM: return "Monitor active shader builds, queued titles, and build history.";
+            case DockGlyph.JOYCONS: return "Configure connected controllers, button layouts, and touch controls.";
+            case DockGlyph.SETTINGS: return "Adjust display, graphics, dual-screen, library, and system preferences.";
+            default: return "Turn off displays during long shader builds to protect OLED panels.";
+        }
+    }
+
     private static final class DockAction {
         final String label;
         final int kind, tint;
@@ -2316,43 +2340,33 @@ public final class QlaunchHome {
             float sw = Math.max(1.5f, w * 0.088f);
             p.setStrokeWidth(sw);
             if (kind == ONLINE) {
-                // 1:1 Switch Online emblem (matches uploaded red badge): crisp white Joy-Cons + "ONLINE" label underneath
-                float topY = h * 0.06f, botY = h * 0.62f;
-                float jh = botY - topY;
-                float rad = jh * 0.28f;
-                // Left Joy-Con outer white frame
+                // Upright two-half white Split Dual Prism emblem (matches ic_launcher_foreground.xml)
                 p.setStyle(Paint.Style.FILL);
                 p.setColor(0xFFFFFFFF);
-                Path lj = new Path();
-                rf.set(w * 0.22f, topY, w * 0.475f, botY);
-                lj.addRoundRect(rf, new float[]{rad, rad, 0, 0, 0, 0, rad, rad}, Path.Direction.CW);
-                canvas.drawPath(lj, p);
-                // Left Joy-Con red inner cutout
-                p.setColor(cutColor);
-                float pad = jh * 0.11f;
-                Path lji = new Path();
-                rf.set(w * 0.22f + pad, topY + pad, w * 0.475f - pad, botY - pad);
-                lji.addRoundRect(rf, new float[]{rad * 0.65f, rad * 0.65f, 0, 0, 0, 0, rad * 0.65f, rad * 0.65f}, Path.Direction.CW);
-                canvas.drawPath(lji, p);
-                // Left upper white stick dot
-                p.setColor(0xFFFFFFFF);
-                canvas.drawCircle(w * 0.347f, topY + jh * 0.31f, jh * 0.10f, p);
-                // Right Joy-Con solid white body
-                Path rj = new Path();
-                rf.set(w * 0.525f, topY, w * 0.78f, botY);
-                rj.addRoundRect(rf, new float[]{0, 0, rad, rad, rad, rad, 0, 0}, Path.Direction.CW);
-                canvas.drawPath(rj, p);
-                // Right lower red stick cutout
-                p.setColor(cutColor);
-                canvas.drawCircle(w * 0.653f, topY + jh * 0.58f, jh * 0.105f, p);
-                // Crisp white "ONLINE" text centered below
-                p.setColor(0xFFFFFFFF);
-                p.setTypeface(Typeface.create(font, Typeface.BOLD));
-                p.setTextAlign(Paint.Align.CENTER);
-                p.setTextSize(h * 0.21f);
-                p.setLetterSpacing(0.06f);
-                canvas.drawText("ONLINE", w * 0.50f, h * 0.90f, p);
-                p.setLetterSpacing(0f);
+                float sx = w / 108f, sy = h / 108f;
+                Path left = new Path();
+                left.moveTo(50.80f * sx, 27.80f * sy);
+                left.quadTo(50.80f * sx, 25.00f * sy, 49.52f * sx, 27.49f * sy);
+                left.lineTo(27.89f * sx, 69.78f * sy);
+                left.quadTo(26.50f * sx, 72.50f * sy, 28.30f * sx, 74.98f * sy);
+                left.lineTo(28.70f * sx, 75.53f * sy);
+                left.quadTo(30.50f * sx, 78.00f * sy, 33.56f * sx, 78.00f * sy);
+                left.lineTo(48.00f * sx, 78.00f * sy);
+                left.quadTo(50.80f * sx, 78.00f * sy, 50.80f * sx, 75.20f * sy);
+                left.close();
+                canvas.drawPath(left, p);
+
+                Path right = new Path();
+                right.moveTo(58.48f * sx, 27.49f * sy);
+                right.quadTo(57.20f * sx, 25.00f * sy, 57.20f * sx, 27.80f * sy);
+                right.lineTo(57.20f * sx, 75.20f * sy);
+                right.quadTo(57.20f * sx, 78.00f * sy, 60.00f * sx, 78.00f * sy);
+                right.lineTo(74.44f * sx, 78.00f * sy);
+                right.quadTo(77.50f * sx, 78.00f * sy, 79.30f * sx, 75.53f * sy);
+                right.lineTo(79.70f * sx, 74.98f * sy);
+                right.quadTo(81.50f * sx, 72.50f * sy, 80.11f * sx, 69.78f * sy);
+                right.close();
+                canvas.drawPath(right, p);
             } else if (kind == NEWS) {
                 // 1:1 Switch News outline icon: coral-red outlined speech bubble with crisp bottom-left tail,
                 // horizontal header bar divider, and subtle inner lines (exact match to Horizon OS screenshot)
@@ -2417,26 +2431,21 @@ public final class QlaunchHome {
                     canvas.drawCircle(w * 0.90f, h * 0.16f, w * 0.11f, p);
                 }
             } else if (kind == JOYCONS) {
-                // 1:1 Switch Controllers outline icon (matches reference): tilted Left Joy-Con with curved outer edge, solid stick dot & 4-button diamond
-                canvas.save();
-                canvas.rotate(45f, w * 0.5f, h * 0.5f);
+                // Clean monochrome controller outline (classic gamepad silhouette)
                 p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(sw * 0.98f);
-                Path joy = new Path();
-                float[] radii = {w * 0.22f, w * 0.22f, w * 0.04f, w * 0.04f, w * 0.04f, w * 0.04f, w * 0.22f, w * 0.22f};
-                rf.set(w * 0.28f, h * 0.09f, w * 0.72f, h * 0.91f);
-                joy.addRoundRect(rf, radii, Path.Direction.CW);
-                canvas.drawPath(joy, p);
-                // Solid analog stick circle in upper half (matches Switch Home reference)
+                p.setStrokeWidth(sw * 0.95f);
+                rf.set(w * 0.14f, h * 0.28f, w * 0.86f, h * 0.76f);
+                canvas.drawRoundRect(rf, h * 0.24f, h * 0.24f, p);
+                // Left D-pad cross
+                canvas.drawLine(w * 0.26f, h * 0.52f, w * 0.40f, h * 0.52f, p);
+                canvas.drawLine(w * 0.33f, h * 0.45f, w * 0.33f, h * 0.59f, p);
+                // Right face button dots
                 p.setStyle(Paint.Style.FILL);
-                canvas.drawCircle(w * 0.50f, h * 0.31f, w * 0.078f, p);
-                // Crisp 4-button diamond dots in lower half
-                float dotR = w * 0.036f;
-                canvas.drawCircle(w * 0.50f, h * 0.56f, dotR, p);
-                canvas.drawCircle(w * 0.50f, h * 0.74f, dotR, p);
-                canvas.drawCircle(w * 0.41f, h * 0.65f, dotR, p);
-                canvas.drawCircle(w * 0.59f, h * 0.65f, dotR, p);
-                canvas.restore();
+                float dotR = w * 0.042f;
+                canvas.drawCircle(w * 0.67f, h * 0.45f, dotR, p);
+                canvas.drawCircle(w * 0.67f, h * 0.59f, dotR, p);
+                canvas.drawCircle(w * 0.60f, h * 0.52f, dotR, p);
+                canvas.drawCircle(w * 0.74f, h * 0.52f, dotR, p);
             } else if (kind == SETTINGS) {
                 // 1:1 Switch System Settings outline Sunburst: thin hollow center ring + 8 crisp short radial rays
                 float cx = w * 0.5f, cy = h * 0.5f;

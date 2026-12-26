@@ -115,11 +115,13 @@ public final class GameScreen extends Presentation {
         Themes.apply(getContext());   // the chosen theme: a presentation's context starts from the display's, not the game's
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);   // the game keeps the controller
         getWindow().setDecorFitsSystemWindows(false);
-        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(PUi.col(getContext(), R.color.bn_bg)));
+        int bgCol = dev.onyx.ui.OnyxTheme.bg(getContext());
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bgCol));
         boolean menuHere = dev.peanuts.ingame.BottomMenu.on(getContext());   // a swipe up from the bottom edge opens the in-game menu here (BottomMenu.edgeRoot)
         root = menuHere ? dev.peanuts.ingame.BottomMenu.edgeRoot(getContext()) : new FrameLayout(getContext());
-        root.setBackgroundColor(PUi.col(getContext(), R.color.bn_bg));
+        root.setBackgroundColor(bgCol);
         bg = new BananaBackgroundView(getContext());
+        if (dev.onyx.ui.OnyxTheme.isSwitchHome(getContext())) bg.setVisibility(android.view.View.GONE);
         root.addView(bg, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         start = new StartView(getContext());
         root.addView(start, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -144,10 +146,11 @@ public final class GameScreen extends Presentation {
         boolean loading = mode == LOADING || starting;
         String page = PeanutsPrefs.gamePage(getContext(), iconOf);
         boolean live = !loading && page.equals(PeanutsPrefs.GAMES_STATS), off = !loading && page.equals(PeanutsPrefs.GAMES_OFF);
-        int back = off ? android.graphics.Color.BLACK : PUi.col(getContext(), R.color.bn_bg);   // Off: black, which an OLED screen does not light
+        int back = off ? android.graphics.Color.BLACK : dev.onyx.ui.OnyxTheme.bg(getContext());   // Off: black, which an OLED screen does not light
         root.setBackgroundColor(back);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(back));
-        bg.setVisibility(off ? android.view.View.GONE : android.view.View.VISIBLE);
+        boolean hideBg = off || dev.onyx.ui.OnyxTheme.isSwitchHome(getContext());
+        bg.setVisibility(hideBg ? android.view.View.GONE : android.view.View.VISIBLE);
         start.setVisibility(live || off ? android.view.View.GONE : android.view.View.VISIBLE);
         stats.setVisibility(live ? android.view.View.VISIBLE : android.view.View.GONE);
         if (live) stats.bind(name, icon, dev.peanuts.Companion.startedAt());
@@ -157,6 +160,6 @@ public final class GameScreen extends Presentation {
         if (grip != null) grip.setVisibility(!loading && !live && !off ? android.view.View.VISIBLE : android.view.View.GONE);
         start.quiet(!loading);
         start.setAnimating(loading);
-        bg.setRunning(loading);
+        bg.setRunning(loading && !hideBg);
     }
 }

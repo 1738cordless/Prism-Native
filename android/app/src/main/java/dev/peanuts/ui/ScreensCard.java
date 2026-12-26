@@ -76,7 +76,12 @@ final class ScreensCard {
     private ScreensCard(Activity a, DeviceScreens.Kind kind, boolean wide) {
         this.a = a;
         this.kind = kind;
-        view = PUi.card(a);
+        SwitchBottomPalette pal = new SwitchBottomPalette(a);
+        view = new LinearLayout(a);
+        view.setOrientation(LinearLayout.VERTICAL);
+        view.setBackground(pal.panelSurface(a, 6));
+        int cp = PUi.dp(a, 18);
+        view.setPadding(cp, cp, cp, cp);
         LinearLayout in = wide ? PUi.row(a) : new LinearLayout(a);
         if (!wide) in.setOrientation(LinearLayout.VERTICAL);
         view.addView(in, PUi.fill());
@@ -87,19 +92,25 @@ final class ScreensCard {
         LinearLayout words = new LinearLayout(a);
         words.setOrientation(LinearLayout.VERTICAL);
         if (wide) words.setPadding(PUi.dp(a, 20), 0, 0, 0);
-        TextView name = PUi.text(a, name(kind), 18, R.color.bn_text, 700);
+        TextView name = pal.text(a, name(kind), 18, pal.ink, true);
         name.setAccessibilityHeading(true);
         words.addView(name);
         LinearLayout chips = PUi.row(a);
-        chips.addView(PUi.chip(a, kind.label));
-        tvChip = PUi.chip(a, "TV connected");
+        TextView kindChip = pal.text(a, kind.label, 12, pal.ink2, false);
+        kindChip.setBackground(pal.wellSurface(a, 4));
+        kindChip.setPadding(PUi.dp(a, 10), PUi.dp(a, 4), PUi.dp(a, 10), PUi.dp(a, 4));
+        chips.addView(kindChip);
+        tvChip = pal.text(a, "TV connected", 12, pal.ink, true);
+        tvChip.setBackground(pal.wellSurface(a, 4));
+        tvChip.setPadding(PUi.dp(a, 10), PUi.dp(a, 4), PUi.dp(a, 10), PUi.dp(a, 4));
         LinearLayout.LayoutParams cl = PUi.wrap();
         cl.setMarginStart(PUi.dp(a, 6));
         chips.addView(tvChip, cl);
         PUi.add(words, chips, 8);
-        line = PUi.text(a, "", 14, R.color.bn_text_2, 400);
+        line = pal.text(a, "", 14, pal.ink2, false);
+        line.setLineSpacing(0f, 1.3f);
         PUi.add(words, line, 8);
-        PUi.add(words, PUi.small(a, "Choose a screen to go to its settings."), 6);
+        PUi.add(words, pal.text(a, "Choose a screen to go to its settings.", 13, pal.ink2, false), 6);
         if (wide) in.addView(words, PUi.weight()); else PUi.add(in, words, 14);
         view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) {
@@ -185,11 +196,12 @@ final class ScreensCard {
 
     /** One box: the body and a TV's stand are drawn only; a screen has its word and leads to its group */
     private static View box(Context c, DeviceScreens.Box b) {
-        int text = PUi.col(c, R.color.bn_text), text2 = PUi.col(c, R.color.bn_text_2);
+        SwitchBottomPalette pal = new SwitchBottomPalette(c);
+        int text = pal.ink, text2 = pal.ink2;
         switch (b.look) {
             case SHELL: {
                 View v = new View(c);
-                v.setBackground(PUi.round(Color.TRANSPARENT, PUi.dp(c, 14), text2, PUi.dp(c, 2)));
+                v.setBackground(PUi.round(Color.TRANSPARENT, PUi.dp(c, 10), text2, PUi.dp(c, 1.5f)));
                 v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 return v;
             }
@@ -203,22 +215,22 @@ final class ScreensCard {
         }
         int fill, stroke, ink;
         switch (b.look) {
-            case GAME: fill = PUi.col(c, R.color.bn_tint); stroke = text; ink = text; break;
-            case COMPANION: fill = PUi.col(c, R.color.bn_banana); stroke = PUi.col(c, R.color.bn_banana_deep); ink = PUi.col(c, R.color.bn_on_banana); break;
+            case GAME: fill = pal.well; stroke = text; ink = text; break;
+            case COMPANION: fill = pal.cyan; stroke = pal.cyan; ink = pal.onCyan; break;
             case OFF: fill = Color.BLACK; stroke = text2; ink = 0x99FFFFFF; break;
             case NO_TV: fill = Color.TRANSPARENT; stroke = text2; ink = text2; break;
-            default: fill = PUi.col(c, R.color.bn_card); stroke = PUi.col(c, R.color.bn_card_stroke); ink = text2; break;   // ANDROID
+            default: fill = pal.surface; stroke = pal.hairline; ink = text2; break;   // ANDROID
         }
         TextView t = new TextView(c);
         t.setText(b.word);
         t.setTextColor(ink);
-        t.setTypeface(PUi.face(700));
+        t.setTypeface(pal.fontBold);
         t.setGravity(Gravity.CENTER);
         t.setMaxLines(1);
         t.setAutoSizeTextTypeUniformWithConfiguration(7, 13, 1, TypedValue.COMPLEX_UNIT_SP);
         int pad = PUi.dp(c, 3);
         t.setPadding(pad, pad, pad, pad);
-        GradientDrawable shape = PUi.round(fill, PUi.dp(c, 7), stroke, PUi.dp(c, 1.5f));
+        GradientDrawable shape = PUi.round(fill, PUi.dp(c, 5), stroke, PUi.dp(c, 1.5f));
         if (b.look == DeviceScreens.Look.NO_TV) shape.setStroke(PUi.dp(c, 1.5f), stroke, PUi.dp(c, 5), PUi.dp(c, 4));
         t.setBackground(PUi.ripple(c, shape));
         if (b.group != null) {

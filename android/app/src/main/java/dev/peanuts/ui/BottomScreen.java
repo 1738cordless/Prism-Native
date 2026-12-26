@@ -78,6 +78,20 @@ public final class BottomScreen {
         public java.util.List<String[]> keys;   // the controller's keys for what the focus is on ({key, what it does}; the label "" for a key that shares the next one's), shown only while a controller is connected; null: none
     }
 
+    /** Home / All Software / Supported hovered game showcase (QlaunchHome, QlaunchAllSoftware, QlaunchSupported) */
+    static final class Hover {
+        String titleId = "", name = "", statusTag = "", actionLabel = "";
+        Bitmap icon;
+        boolean ready, building, supported;
+        int buildPercent;
+        Runnable onStart, onOptions;
+    }
+
+    /** Home non-game focus context (All Software button, dock icons, user avatars) */
+    static final class HoverContext {
+        String title = "", subtitle = "", kind = "";
+    }
+
     /** Play pressed: the panel stays until the game says what it shows there (Companion.STATE) */
     private static final class Launch {
         String titleId, name;
@@ -94,6 +108,10 @@ public final class BottomScreen {
     private static boolean watching, started, resumed;
     private static Runnable openSettings;   // null off Home
     private static Card card;
+    private static Hover hover;
+    private static HoverContext hoverCtx;
+    private static long lastHoverAt;
+    private static Runnable pendingHover;
     private static String focused;          // the game whose card shows, or comes once the D-pad rests (focus); null: none
     private static BuildInfo building;
     private static Explain explain;   // Settings: what the focus is on
@@ -112,13 +130,13 @@ public final class BottomScreen {
 
     private BottomScreen() {}
 
-    /** A face button's glyph as the bottom screen draws it (Settings' X): the key in the page's colour on an accent disc */
+    /** A face button's glyph as the bottom screen draws it: strictly monochrome (black in Light, white in Dark) */
     static Drawable keyGlyph(Context c, String key, int diameterDp) {
-        return new BottomPanel.KeyGlyph(c, key, PUi.col(c, R.color.bn_accent), PUi.col(c, R.color.bn_bg), diameterDp);
+        return new BottomPanel.KeyGlyph(c, key, SwitchBottomPalette.monoIconColor(c), dev.onyx.ui.OnyxTheme.bg(c), diameterDp);
     }
 
     public static Drawable settingsGlyph(Context c, int diameterDp) {
-        return new BottomPanel.KeyGlyph(c, "X", PUi.col(c, R.color.bn_accent), PUi.col(c, R.color.bn_bg), diameterDp);
+        return new BottomPanel.KeyGlyph(c, "X", SwitchBottomPalette.monoIconColor(c), dev.onyx.ui.OnyxTheme.bg(c), diameterDp);
     }
 
     // ---- Hooks ----
@@ -131,6 +149,9 @@ public final class BottomScreen {
         watch(a);
         openSettings = settings;
         explain = null;
+        hover = null;
+        hoverCtx = null;
+        if (pendingHover != null) { UI.removeCallbacks(pendingHover); pendingHover = null; }
         watchFocus(a);
         UI.post(BottomScreen::show);   // back from Settings or a game's page: the Settings hint again
     }
@@ -175,9 +196,13 @@ public final class BottomScreen {
 
     /** Off Home (Settings, a game's page): the logo */
     public static void page(Activity a) {
+        if (a == null) return;
+        if (owner == null) watch(a);
         if (a != owner) return;
         openSettings = null;
-        card = null; focused = null; building = null; explain = null;
+        if (pendingHover != null) { UI.removeCallbacks(pendingHover); pendingHover = null; }
+        if (pendingCard != null) { UI.removeCallbacks(pendingCard); pendingCard = null; }
+        card = null; hover = null; hoverCtx = null; focused = null; building = null; explain = null;
         show();
     }
 
@@ -238,16 +263,102 @@ public final class BottomScreen {
         return true;
     }
 
+    /** Switch Home / All Software / Supported hovered game tile: showcases cropped hero artwork + marquee logo on the second screen. Zero overhead on single-screen devices. */
+    public static void hoverGame(Activity a, String titleId, String name, Bitmap icon,
+                                 String actionLabel, String statusTag,
+                                 boolean ready, boolean building, int buildPercent, boolean supported,
+                                 Runnable onStart, Runnable onOptions) {
+        if (titleId != null && !titleId.isEmpty()) GameArt.focus(titleId);
+        if (a == null || titleId == null || titleId.isEmpty() || a != owner || launch != null) return;
+        if (pendingCard != null) { UI.removeCallbacks(pendingCard); pendingCard = null; }
+        if (pendingHover != null) { UI.removeCallbacks(pendingHover); pendingHover = null; }
+        Hover h = new Hover();
+        h.titleId = titleId;
+        h.name = name == null ? "" : name;
+        h.icon = icon;
+        h.actionLabel = actionLabel == null ? "" : actionLabel;
+        h.statusTag = statusTag == null ? "" : statusTag;
+        h.ready = ready;
+        h.building = building;
+        h.buildPercent = buildPercent;
+        h.supported = supported;
+        h.onStart = onStart;
+        h.onOptions = onOptions;
+        focused = titleId;
+        boolean same = hover != null && titleId.equalsIgnoreCase(hover.titleId);
+        long now = SystemClock.uptimeMillis();
+        boolean rested = same || now - lastHoverAt > 180;
+        lastHoverAt = now;
+        pendingHover = () -> {
+            pendingHover = null;
+            if (owner != a || launch != null) return;
+            setup = false;
+            card = null;
+            BottomScreen.building = null;
+            hoverCtx = null;
+            hover = h;
+            if (showing() || (PeanutsPrefs.bottomScreen(a) && secondDisplay(a) != null)) show();
+        };
+        if (rested) pendingHover.run(); else UI.postDelayed(pendingHover, 55);
+    }
+
+    /** Switch Home focus left game tiles (All Software button, dock icons, user profile): transitions cleanly to Switch context state. */
+    public static void hoverContext(Activity a, String title, String subtitle, String kind) {
+        if (a == null || a != owner || launch != null) return;
+        if (pendingCard != null) { UI.removeCallbacks(pendingCard); pendingCard = null; }
+        if (pendingHover != null) { UI.removeCallbacks(pendingHover); pendingHover = null; }
+        HoverContext ctx = new HoverContext();
+        ctx.title = title == null ? "" : title;
+        ctx.subtitle = subtitle == null ? "" : subtitle;
+        ctx.kind = kind == null ? "" : kind;
+        focused = null;
+        long now = SystemClock.uptimeMillis();
+        boolean rested = now - lastHoverAt > 180;
+        lastHoverAt = now;
+        pendingHover = () -> {
+            pendingHover = null;
+            if (owner != a || launch != null) return;
+            card = null;
+            building = null;
+            hover = null;
+            hoverCtx = ctx;
+            if (showing() || (PeanutsPrefs.bottomScreen(a) && secondDisplay(a) != null)) show();
+        };
+        if (rested) pendingHover.run(); else UI.postDelayed(pendingHover, 55);
+    }
+
+    /** Clears Home hover state back to Switch standby. */
+    public static void clearHover(Activity a) {
+        if (a == null || a != owner || launch != null) return;
+        if (pendingHover != null) { UI.removeCallbacks(pendingHover); pendingHover = null; }
+        hover = null;
+        hoverCtx = null;
+        if (showing()) show();
+    }
+
+    /** Live build progress update for a showcased Home game tile. */
+    public static void hoverBuildProgress(String titleId, int percent) {
+        if (titleId == null || titleId.isEmpty()) return;
+        Hover h = hover;
+        if (h != null && titleId.equalsIgnoreCase(h.titleId)) {
+            h.building = true;
+            h.buildPercent = percent;
+            h.statusTag = percent > 0 ? "Building \u00B7 " + percent + "%" : "Building\u2026";
+            if (showing()) panel.updateHoverProgress(titleId, percent);
+        }
+    }
+
     /** A cover got focus; while the D-pad is held, only the one it stops on is shown */
     static void focus(Card c, BuildInfo b) {
         if (c != null) GameArt.focus(c.titleId);   // the Game art theme shows the game in focus, on one screen too
         if (c == null || owner == null || launch != null) return;
         if (pendingCard != null) UI.removeCallbacks(pendingCard);
+        if (pendingHover != null) { UI.removeCallbacks(pendingHover); pendingHover = null; }
         long now = SystemClock.uptimeMillis();
         boolean rested = now - lastCardAt > 250;
         lastCardAt = now;
         focused = c.titleId;
-        pendingCard = () -> { pendingCard = null; setup = false; card = c; building = c.kind == Card.K_BUILDING ? b : null; show(); };
+        pendingCard = () -> { pendingCard = null; setup = false; hover = null; hoverCtx = null; card = c; building = c.kind == Card.K_BUILDING ? b : null; show(); };
         if (rested) pendingCard.run(); else UI.postDelayed(pendingCard, 90);
     }
 
@@ -294,7 +405,8 @@ public final class BottomScreen {
     static void idle(boolean firstRun) {
         setup = firstRun;
         if (pendingCard != null) { UI.removeCallbacks(pendingCard); pendingCard = null; }
-        card = null; focused = null; building = null;
+        if (pendingHover != null) { UI.removeCallbacks(pendingHover); pendingHover = null; }
+        card = null; hover = null; hoverCtx = null; focused = null; building = null;
         show();
     }
 
@@ -307,6 +419,7 @@ public final class BottomScreen {
     /** A cover's art landed */
     static void icon(String titleId, Bitmap b) {
         if (card != null && card.titleId.equals(titleId)) card.icon = b;
+        if (hover != null && hover.titleId.equalsIgnoreCase(titleId)) hover.icon = b;
         if (building != null && building.titleId.equals(titleId)) building.icon = b;
         if (launch != null && launch.titleId.equals(titleId)) launch.icon = b;
         if (showing()) panel.icon(titleId, b);
@@ -407,7 +520,7 @@ public final class BottomScreen {
         Display d = panel != null && panel.getDisplay() != null && panel.getDisplay().isValid() ? panel.getDisplay() : secondDisplay(a);
         if (d == null) { hide(); return; }
         if (d.getDisplayId() == activeGameDisplay) { hide(); return; }
-        if (panel != null && (panel.getDisplay() == null || panel.getDisplay().getDisplayId() != d.getDisplayId())) { dismiss(); }
+        if (panel != null && (panel.getDisplay() == null || panel.getDisplay().getDisplayId() != d.getDisplayId() || !panel.matchesTheme())) { dismiss(); }
         boolean was = showing();
         if (panel == null) {
             try { panel = new BottomPanel(a, d); }
@@ -433,8 +546,10 @@ public final class BottomScreen {
         else if (!started && pageExplain != null) panel.showExplain(pageExplain);
         else if (started && building != null && card != null && card.kind == Card.K_BUILDING) panel.showBuild(building);
         else if (started && card != null && openSettings != null) panel.showCard(card);
+        else if (started && hover != null && openSettings != null && !setup) panel.showShowcase(hover);
         else if (started && explain != null && (openSettings == null || setup)) panel.showExplain(explain);   // Settings' row, or the setup's step on Home
-        else panel.showLogo(started && openSettings != null && !setup);
+        else if (started && hoverCtx != null && openSettings != null && !setup) panel.showLogo(true, hoverCtx);
+        else panel.showLogo(started && openSettings != null && !setup, null);
         if (!was) panel.appear();
         rooms();
     }
@@ -526,7 +641,9 @@ public final class BottomScreen {
                 launch = null; UI.removeCallbacks(launchEnd); UI.removeCallbacks(launchStuck); UI.removeCallbacks(launchDialog);
                 dismiss();
                 if (dm != null && displays != null) { try { dm.unregisterDisplayListener(displays); } catch (RuntimeException ignored) { } }
-                dm = null; displays = null; owner = null; openSettings = null; card = null; focused = null; building = null; explain = null; started = resumed = false;
+                if (pendingHover != null) { UI.removeCallbacks(pendingHover); pendingHover = null; }
+                if (pendingCard != null) { UI.removeCallbacks(pendingCard); pendingCard = null; }
+                dm = null; displays = null; owner = null; openSettings = null; card = null; hover = null; hoverCtx = null; focused = null; building = null; explain = null; started = resumed = false;
                 focusOwner = null; ownerFocused = true; pageFocused = false;
             }
             @Override public void onActivityCreated(Activity x, Bundle b) {}

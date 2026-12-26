@@ -712,8 +712,11 @@ public final class QlaunchKeyboard {
         footer.setGravity(Gravity.CENTER_VERTICAL);
         footer.setPadding(PUi.dp(a, 4), PUi.dp(a, 6), PUi.dp(a, 4), PUi.dp(a, 2));
 
-        JoyConPairGlyphView joyConIcon = new JoyConPairGlyphView(a, dark ? 0xFFE2E4E8 : 0xFF333333);
-        footer.addView(joyConIcon, new LinearLayout.LayoutParams(PUi.dp(a, 28), PUi.dp(a, 22)));
+        android.widget.ImageView padIcon = new android.widget.ImageView(a);
+        padIcon.setImageResource(dark ? dev.nxnative.android.R.drawable.ic_sw_procon_dark : dev.nxnative.android.R.drawable.ic_sw_procon_light);
+        padIcon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        padIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        footer.addView(padIcon, new LinearLayout.LayoutParams(PUi.dp(a, 28), PUi.dp(a, 28)));
         footer.addView(new View(a), PUi.weight());
 
         // (L↓) Shift / Caps Lock hint
@@ -1073,45 +1076,6 @@ public final class QlaunchKeyboard {
             float xr = Math.min((rightX - neckX) * 0.18f, (botY - topY) * 0.22f);
             canvas.drawLine(cx - xr, midY - xr, cx + xr, midY + xr, p);
             canvas.drawLine(cx + xr, midY - xr, cx - xr, midY + xr, p);
-        }
-    }
-
-    /** Bottom-left Switch Joy-Con pair icon with green Player 1 LED indicator. */
-    private static final class JoyConPairGlyphView extends View {
-        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint cut = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint ledOn = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint ledOff = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF rf = new RectF();
-
-        JoyConPairGlyphView(Context c, int color) {
-            super(c);
-            fill.setColor(color);
-            cut.setColor(0xFFFFFFFF);
-            ledOn.setColor(0xFF9EE81A);
-            ledOff.setColor(0xFFBCBCBC);
-        }
-
-        @Override protected void onDraw(Canvas canvas) {
-            float w = getWidth(), h = getHeight();
-            // 4 tiny vertical player LEDs on far left
-            float ledW = w * 0.09f, ledH = h * 0.11f;
-            float lx = w * 0.04f;
-            for (int i = 0; i < 4; i++) {
-                float ly = h * (0.14f + i * 0.21f);
-                canvas.drawRect(lx, ly, lx + ledW, ly + ledH, i == 0 ? ledOn : ledOff);
-            }
-            // Left Joy-Con silhouette
-            float jw = w * 0.30f, jh = h * 0.84f, jy = h * 0.08f, rad = jw * 0.42f;
-            float x1 = w * 0.24f;
-            rf.set(x1, jy, x1 + jw, jy + jh);
-            canvas.drawRoundRect(rf, rad, rad, fill);
-            canvas.drawCircle(x1 + jw * 0.52f, jy + jh * 0.30f, jw * 0.17f, cut);
-            // Right Joy-Con silhouette
-            float x2 = x1 + jw + w * 0.08f;
-            rf.set(x2, jy, x2 + jw, jy + jh);
-            canvas.drawRoundRect(rf, rad, rad, fill);
-            canvas.drawCircle(x2 + jw * 0.48f, jy + jh * 0.62f, jw * 0.17f, cut);
         }
     }
 

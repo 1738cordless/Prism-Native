@@ -1,22 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monochrome Onyx Native Switch-inspired emblem -->
+<!-- Monochrome Prism Native upright two-half Split Dual Prism emblem (notifications & tintable silhouette) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M49.5,27 H40 C32.8,27 27,32.8 27,40 V68 C27,75.2 32.8,81 40,81 H49.5 C50.9,81 52,79.9 52,78.5 V29.5 C52,28.1 50.9,27 49.5,27 Z M39.5,48.5 A5,5 0 1,1 39.5,38.5 A5,5 0 1,1 39.5,48.5 Z" />
-
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M58.5,27 H68 C75.2,27 81,32.8 81,40 V68 C81,75.2 75.2,81 68,81 H58.5 C57.1,81 56,79.9 56,78.5 V29.5 C56,28.1 57.1,27 58.5,27 Z M61,32.5 V75.5 H68 C72.1,75.5 75.5,72.1 75.5,68 V40 C75.5,35.9 72.1,32.5 68,32.5 H61 Z" />
-
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M68.5,63.5 A5,5 0 1,0 68.5,53.5 A5,5 0 1,0 68.5,63.5 Z" />
+    <group
+        android:translateX="-12.96"
+        android:translateY="-10.604"
+        android:scaleX="1.24"
+        android:scaleY="1.24">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M50.80,27.80 Q50.80,25.00 49.52,27.49 L27.89,69.78 Q26.50,72.50 28.30,74.98 L28.70,75.53 Q30.50,78.00 33.56,78.00 L48.00,78.00 Q50.80,78.00 50.80,75.20 L50.80,27.80 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M58.48,27.49 Q57.20,25.00 57.20,27.80 L57.20,75.20 Q57.20,78.00 60.00,78.00 L74.44,78.00 Q77.50,78.00 79.30,75.53 L79.70,74.98 Q81.50,72.50 80.11,69.78 L58.48,27.49 Z" />
+    </group>
 </vector>

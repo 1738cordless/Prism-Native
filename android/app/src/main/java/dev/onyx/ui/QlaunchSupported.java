@@ -614,6 +614,10 @@ public final class QlaunchSupported {
                     Haptics.play(v, Haptics.Word.TICK);
                     OnyxSounds.playNav(a);
                 }
+                String action = e.building ? "Progress" : e.ready ? "Start" : e.owned ? "Build" : "";
+                String tag = e.building ? "Building\u2026" : e.ready ? "Ready" : e.owned ? "Build needed" : "Supported title";
+                dev.peanuts.ui.BottomScreen.hoverGame(a, e.titleId, e.name, e.icon,
+                        action, tag, e.ready, e.building, 0, true, e.onTap, e.onOptions);
                 if (onFocusTrack != null) onFocusTrack.accept(v);
             }
         });
@@ -668,6 +672,8 @@ public final class QlaunchSupported {
                     Haptics.play(v, Haptics.Word.TICK);
                     OnyxSounds.playDock(a);
                 }
+                dev.peanuts.ui.BottomScreen.hoverContext(a, "Supported Software",
+                        "Filter or search the full Switch 1 and Switch 2 supported catalog.", "eshop");
                 if (onFocusTrack != null) onFocusTrack.accept(v);
             }
         });

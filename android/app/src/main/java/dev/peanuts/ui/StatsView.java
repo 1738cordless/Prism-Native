@@ -318,6 +318,7 @@ public final class StatsView extends FrameLayout {
             if (g != null) {
                 paceIcon = new ImageView(c);
                 paceIcon.setImageDrawable(g.mutate());
+                paceIcon.setColorFilter(monoIconInk(), android.graphics.PorterDuff.Mode.SRC_IN);
                 paceRow.addView(paceIcon, new LinearLayout.LayoutParams(PUi.dp(c, 18), PUi.dp(c, 18)));
             }
             paceView.setTextSize(18);
@@ -697,7 +698,7 @@ public final class StatsView extends FrameLayout {
         paceNow = fresh ? GameStats.onPace(frames, n, PACE_FRAMES, tgt) : Float.NaN;
         pace.set(paceNow * 100f);
         pace.view.setTextColor(Float.isNaN(paceNow) ? text2 : paceNow >= 0.9f ? good : paceNow >= 0.75f ? warnYellow : warnRed);
-        if (paceIcon != null) { int pc = pace.view.getCurrentTextColor(); if (pc == warnYellow || pc == warnRed) paceIcon.setColorFilter(pc); else paceIcon.clearColorFilter(); }   // the bento's gauge: a warning's colour
+        if (paceIcon != null) { int pc = pace.view.getCurrentTextColor(); paceIcon.setColorFilter(pc == warnYellow || pc == warnRed ? pc : monoIconInk(), android.graphics.PorterDuff.Mode.SRC_IN); }   // the bento's gauge: a warning's colour, else monochrome ink
         float ft = Float.isNaN(rate) ? Float.NaN : 1000f / rate;
         frame.set(ft);
         frame.view.setTextColor(Float.isNaN(ft) || Float.isNaN(tgt) ? text : warn(FrameStats.level(ft, tgt)));
@@ -724,7 +725,8 @@ public final class StatsView extends FrameLayout {
         String name = p == 1 ? "play" : "pause";
         // the menu's solid icons are light grey: on a light theme the launcher's icon in the theme's ink
         android.graphics.drawable.Drawable d = dark ? Look.icon(getContext(), name, Look.Ink.MENU) : Icons.get(getContext(), name, Icons.Ink.NORMAL);
-        if (d != null) pauseBtn.setImageDrawable(d);
+        if (d != null) pauseBtn.setImageDrawable(d.mutate());
+        pauseBtn.setColorFilter(monoIconInk(), android.graphics.PorterDuff.Mode.SRC_IN);
         pauseBtn.setContentDescription(p == 1 ? "Continue the game" : "Pause the game");
     }
 
@@ -1278,6 +1280,7 @@ public final class StatsView extends FrameLayout {
             ic = ic.mutate();
             ImageView iv = new ImageView(c);
             iv.setImageDrawable(ic);
+            iv.setColorFilter(monoIconInk(), android.graphics.PorterDuff.Mode.SRC_IN);
             int s = PUi.dp(c, bigTiles ? 16 : 14);
             iv.setLayoutParams(new LinearLayout.LayoutParams(s, s));
             tileIcons.put(key, iv);
@@ -1334,6 +1337,7 @@ public final class StatsView extends FrameLayout {
             ImageView iv = new ImageView(c);
             d = d.mutate();
             iv.setImageDrawable(d);
+            iv.setColorFilter(monoIconInk(), android.graphics.PorterDuff.Mode.SRC_IN);
             head.addView(iv, new LinearLayout.LayoutParams(PUi.dp(c, 26), PUi.dp(c, 26)));
             tileIcons.put(key, iv);
         }
@@ -1361,10 +1365,13 @@ public final class StatsView extends FrameLayout {
         return PUi.round(cardBg, PUi.dp(c, 20), edge, PUi.dp(c, 1));
     }
 
-    /** A tile's icon in a warning's colour (the battery's level, the SoC's heat), as its meter; its own inks otherwise */
+    /** Strictly monochrome icon ink on the bottom stats surface: black in Light mode, white in Dark mode. */
+    private int monoIconInk() { return dark ? Color.WHITE : 0xFF1A1C20; }
+
+    /** A tile's icon in a warning's colour (the battery's level, the SoC's heat), else strictly monochrome ink */
     private void iconTint(String key, int color) {
         ImageView iv = tileIcons.get(key);
-        if (iv != null) { if (color == warnYellow || color == warnRed) iv.setColorFilter(color); else iv.clearColorFilter(); }
+        if (iv != null) iv.setColorFilter(color == warnYellow || color == warnRed ? color : monoIconInk(), android.graphics.PorterDuff.Mode.SRC_IN);
     }
 
     private static View dot(Context c, int color) {
