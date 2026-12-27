@@ -93,6 +93,8 @@ public final class StatsView extends FrameLayout {
     private boolean dark;   // the cards are dark: the light-grey menu icons and the bright group colours read on them
     private int warnYellow, warnRed, good, text, text2, labelCol, tileBg, track, pageBg, edge, banana, accent;
     private int cFps, cGpu, cCpu, cSoc, cBat, cMem;   // each tile group's colour, one hue each, darker on the light theme (tone)
+    private int cardBgCol;
+    private Typeface prismFont, prismBold;
     private FrameLayout content;   // the card, centred; the pixel shifter moves it
     private LinearLayout card;
     private View sheet, dim, ember, live, thrDot;
@@ -173,29 +175,27 @@ public final class StatsView extends FrameLayout {
         causeSeen = -2;
         cause = -1;
 
-        // three steps that read apart at a glance: the banana (a frame on pace, the brand), orange (slow, warm), red (bad). Amber was too near the banana: a slow
-        // frame in the graph looked like a good one
-        int cardBg = PUi.col(c, R.color.bn_card);
-        // the cards, not the page: Paper, Frost and a light custom theme keep light cards on the black page too (they have no dark colours), so they get
-        // the theme's ink and the darker group colours (tone) there as well
+        // Prism Home / Switch OS palette & M PLUS 2 typography (synced to user's theme & Accent color)
+        prismFont = dev.onyx.ui.OnyxTheme.switchFont(c);
+        prismBold = Typeface.create(prismFont, Typeface.BOLD);
+        int cardBg = black ? 0xFF151820 : dev.onyx.ui.OnyxTheme.card(c);
+        cardBgCol = cardBg;
         dark = Color.luminance(cardBg) < 0.5f;
-        warnYellow = dark ? 0xFFFF9F1A : 0xFFB25E00;
-        warnRed = dark ? 0xFFFF5A4E : 0xFFC62828;
-        good = dark ? 0xFF4CAF50 : 0xFF2E7D32;
-        // the app theme's colours (bn_*, Themes), as the launcher's pages: the page its ground (black: black), the cards its cards
-        pageBg = PUi.col(c, R.color.bn_bg);
-        edge = PUi.col(c, R.color.bn_card_stroke);
-        text = PUi.col(c, R.color.bn_text);
-        text2 = PUi.col(c, R.color.bn_text_2);
-        tileBg = blend(cardBg, text, 0.06f);   // the graph and Full's tiles a step off their card
-        track = blend(cardBg, text, 0.12f);    // pills and meters: a step further
-        labelCol = dimLabels ? blend(text2, cardBg, 0.35f) : text2;   // the words that never change, a step quieter than the numbers
-        // the meters in the top screen panel's yellow (its sliders); orange and red mean a warning (warnYellow, warnRed); the 1% low line
-        // keeps the frame times' blue
-        cFps = tone(FrameStats.LABEL_FPS); banana = PUi.col(c, R.color.bn_banana);
-        accent = PUi.col(c, R.color.bn_accent);   // words in the theme's colour, as the launcher's: the banana on a dark card, a deep gold that reads on cream
-        cGpu = cCpu = cSoc = cBat = cMem = banana;   // the theme's banana
-        setBackgroundColor(black ? Color.BLACK : Color.TRANSPARENT);   // GameScreen's theme background (Backdrop) shows through, as on the launcher's pages; still while the game runs
+        warnYellow = dark ? 0xFFFFAB2E : 0xFFB86200;
+        warnRed = dark ? 0xFFFF5A52 : 0xFFC62828;
+        good = dark ? 0xFF39D98A : 0xFF1E8E5A;
+        pageBg = black ? Color.BLACK : dev.onyx.ui.OnyxTheme.bg(c);
+        edge = dark ? 0xFF2B303C : 0xFFD0D4DC;
+        text = dark ? 0xFFF3F6FA : 0xFF1D2026;
+        text2 = dark ? 0xFF9AA3B2 : 0xFF5D6574;
+        tileBg = dark ? 0xFF1D212B : 0xFFE6E9EF;
+        track = dark ? 0xFF2A303E : 0xFFD4D9E2;
+        labelCol = dimLabels ? blend(text2, cardBg, 0.35f) : text2;
+        accent = dev.onyx.ui.OnyxTheme.focusBase(c);
+        banana = accent;
+        cFps = accent;
+        cGpu = cCpu = cSoc = cBat = cMem = accent;
+        setBackgroundColor(black ? Color.BLACK : pageBg);
 
         Configuration cf = c.getResources().getConfiguration();
         boolean wide = cf.screenWidthDp >= 600 && cf.screenWidthDp >= cf.screenHeightDp * 1.25f;
@@ -212,16 +212,14 @@ public final class StatsView extends FrameLayout {
         content.setClipToPadding(false);
 
         card = PUi.card(c);
-        card.setBackground(PUi.round(cardBg, PUi.dp(c, 20), edge, PUi.dp(c, 1)));
+        card.setBackground(PUi.round(cardBg, PUi.dp(c, 12), edge, PUi.dp(c, 1)));
 
         // the parts: the cover, the name, the pills, the gear
-        // the side cover: as large as the card leaves it, at most 192 dp: under the card's height (with its name and pill below) and beside the right column's
-        // 260 dp (the frame rate and the 2 x 2 tiles); the Thor's bottom screen (538 x 468 dp) gives the 192
-        // the bento's game card a third of the page with an 88 dp cover (the rest: the frame rate and the tiles, no empty room in them), Full's header a small cover
-        int coverDp = side ? 88 : stacked ? 96 : 44;
+        int coverDp = side ? 84 : stacked ? 92 : 44;
         tile = PUi.tile(c, "?", coverDp);
-        name = PUi.text(c, "", stacked ? 20 : 17, R.color.bn_text, 500);
+        name = PUi.text(c, "", stacked ? 20 : 17, R.color.bn_text, 700);
         name.setTextColor(text);
+        name.setTypeface(prismBold);
         if (simple) name.setMaxLines(2); else name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout pills = PUi.row(c);
@@ -257,9 +255,10 @@ public final class StatsView extends FrameLayout {
         // the frame rate and its target; ON PACE beside it (on the right, or next to it in Simple)
         LinearLayout big = PUi.row(c);
         big.setGravity(simple ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL : Gravity.BOTTOM);
-        TextView fpsView = PUi.text(c, "--", side ? 72 : stacked ? 100 : 52, R.color.bn_accent, 500);   // Simple: 72 sp, so "120" and FPS fit the Thor's 160 dp card
-        fpsView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, side ? 72 : stacked ? 100 : 52);   // dp, not sp: the number keeps its size with a larger system font
-        fpsView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));   // medium, as the top screen panel
+        TextView fpsView = PUi.text(c, "--", side ? 70 : stacked ? 96 : 52, R.color.bn_accent, 700);
+        fpsView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, side ? 70 : stacked ? 96 : 52);
+        fpsView.setTextColor(accent);
+        fpsView.setTypeface(prismBold);
         fpsView.setIncludeFontPadding(false);
         fps = new Num(fpsView, v -> String.format(Locale.ROOT, "%.0f", v), "--", 2f);
         big.addView(fpsView);
@@ -383,7 +382,7 @@ public final class StatsView extends FrameLayout {
         watts = new Num(vBat, v -> unit((wasCharging ? "+" : "") + String.format(Locale.ROOT, "%.1f", v), "W"), "\u2014", 0.5f);
         vRam = tileView(c, StatsConfig.RAM, "Game RAM", cMem, mRam);
         Meter none = new Meter(c);
-        vRun = tileView(c, StatsConfig.RUN, "This run", PUi.col(c, R.color.bn_banana), none);
+        vRun = tileView(c, StatsConfig.RUN, "This run", accent, none);
         none.setVisibility(View.INVISIBLE);   // no meter, but its room: the clock lines up with its neighbours
         List<String> shownTiles = StatsConfig.tiles(shown, device.hasGpu(), device.cpuKHz() > 0);
         List<String> gridTiles = new java.util.ArrayList<>(shownTiles);
@@ -939,10 +938,8 @@ public final class StatsView extends FrameLayout {
         }
     }
 
-    // ---- the console mode and frame rate cap pop-ups ----
-
-    /** A centred pop-up over the page: Docked / Handheld (MODE), the frame rate caps (CAP) or frame generation's settings (FG; they stay open for more picks), from
-     *  GameControls; a pick applies at once and closes it, a tap outside closes it */
+        // ---- Prism Home styled pop-ups (FG Off, Console Mode, Frame Rate Cap) ----
+        // FG uses a wide, clean 2-column Switch OS card grid with high-contrast text (100% readable in Dark, OLED & Light themes).
     private void openControl(View from, int kind) {
         GameControls.Host h = GameControls.host();
         if (h == null || popup != null) return;
@@ -950,48 +947,240 @@ public final class StatsView extends FrameLayout {
         touchedAt = SystemClock.elapsedRealtime();
         Context c = getContext();
         FrameLayout scrim = new FrameLayout(c);
-        scrim.setBackgroundColor(0x99000000);
+        scrim.setBackgroundColor(0xB2000000);
         scrim.setClickable(true);
         scrim.setOnClickListener(v -> closeControl());
+
         LinearLayout box = column(c);
         int p = PUi.dp(c, 16);
         box.setPadding(p, p, p, p);
-        // a hairline in the tiles' colour sets it off the page. Frame generation's rows are the top screen panel's (Lsfg.rows, light words in the game's
-        // dark context): their box stays the panel's dark grey
-        box.setBackground(PUi.round(kind == FG ? 0xFF202124 : tileBg, PUi.dp(c, 16), track, PUi.dp(c, 1)));
-        box.setClickable(true);   // a tap on the box is not a tap outside
-        if (kind == FG) fgRefresh = h.frameGenRows(box);   // the in-game panel's rows, with their own heading
-        else if (kind == MODE) {
-            box.addView(section(c, "Console mode"));
+        box.setBackground(PUi.round(cardBgCol, PUi.dp(c, 14), edge, PUi.dp(c, 1)));
+        box.setClickable(true);
+
+        String titleStr = kind == FG ? "Frame Generation" : kind == MODE ? "Console Mode" : "Frame Rate Cap";
+        LinearLayout head = PUi.row(c);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView headTitle = PUi.text(c, titleStr, 18, R.color.bn_text, 700);
+        headTitle.setTextColor(text);
+        headTitle.setTypeface(prismBold);
+        head.addView(headTitle, PUi.weight());
+        head.addView(prismPillButton(c, "Close", false, v -> closeControl()), PUi.wrap());
+        box.addView(head, PUi.fill());
+
+        View rule = new View(c);
+        rule.setBackgroundColor(edge);
+        PUi.add(box, rule, 10, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(c, 1)));
+
+        if (kind == FG) {
+            // Let upstream Lsfg.rows populate its live controls into a temporary holder, then organize them into crisp 2-column Switch OS cards
+            LinearLayout raw = column(c);
+            fgRefresh = h.frameGenRows(raw);
+            List<LinearLayout> groups = new java.util.ArrayList<>();
+            LinearLayout curGroup = null;
+            while (raw.getChildCount() > 0) {
+                View child = raw.getChildAt(0);
+                raw.removeViewAt(0);
+                boolean isHeading = child instanceof TextView && !(child instanceof android.widget.CompoundButton)
+                        && ((TextView) child).getTextSize() <= PUi.dp(c, 13.5f)
+                        && (curGroup == null || curGroup.getChildCount() >= 2);
+                if (curGroup == null || isHeading) {
+                    curGroup = column(c);
+                    curGroup.setBackground(PUi.round(tileBg, PUi.dp(c, 10), edge, PUi.dp(c, 1)));
+                    int gp = PUi.dp(c, 12);
+                    curGroup.setPadding(gp, gp, gp, gp);
+                    groups.add(curGroup);
+                }
+                styleFgNode(c, child, curGroup.getChildCount() == 0);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (curGroup.getChildCount() > 0) clp.topMargin = PUi.dp(c, 8);
+                curGroup.addView(child, clp);
+            }
+
+            boolean twoCols = getWidth() >= PUi.dp(c, 460) && groups.size() >= 2;
+            LinearLayout gridWrap = column(c);
+            int gap = PUi.dp(c, 10);
+            if (twoCols) {
+                for (int i = 0; i < groups.size(); i += 2) {
+                    LinearLayout row = PUi.row(c);
+                    row.setBaselineAligned(false);
+                    LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    row.addView(groups.get(i), l1);
+                    if (i + 1 < groups.size()) {
+                        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                        l2.leftMargin = gap;
+                        row.addView(groups.get(i + 1), l2);
+                    } else {
+                        View spacer = new View(c);
+                        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, 1, 1f);
+                        l2.leftMargin = gap;
+                        row.addView(spacer, l2);
+                    }
+                    PUi.add(gridWrap, row, i == 0 ? 12 : gap);
+                }
+            } else {
+                for (int i = 0; i < groups.size(); i++) {
+                    PUi.add(gridWrap, groups.get(i), i == 0 ? 12 : gap);
+                }
+            }
+            box.addView(gridWrap, PUi.fill());
+        } else if (kind == MODE) {
             int cur = h.consoleMode();
-            PUi.add(box, choices(c, new String[] {"Docked", "Handheld"}, cur, new boolean[] {cur >= 0, cur >= 0},
-                    m -> { h.consoleMode(m); modeText.setText((m == 0 ? "Docked" : "Handheld") + " \u25BE"); closeControl(); }), 8);
-            if (cur < 0) { TextView n = PUi.small(c, "This game's Resolution sets the mode (Game settings)."); n.setTextColor(labelCol); PUi.add(box, n, 8); }
+            PUi.add(box, prismChoiceGrid(c, new String[] {"Docked", "Handheld"}, cur, new boolean[] {cur >= 0, cur >= 0}, 2,
+                    m -> { h.consoleMode(m); modeText.setText((m == 0 ? "Docked" : "Handheld") + " \u25BE"); closeControl(); }), 12);
+            if (cur < 0) {
+                TextView n = PUi.small(c, "This game's Resolution sets the mode (Game settings).");
+                n.setTextColor(text2);
+                n.setTypeface(prismFont);
+                PUi.add(box, n, 10);
+            }
         } else {
-            box.addView(section(c, "Frame rate cap"));
             int[] caps = h.caps();
             int cur = h.cap(), at = -1;
             String[] labels = new String[caps.length];
             boolean[] offered = new boolean[caps.length];
             for (int i = 0; i < caps.length; i++) { labels[i] = h.capLabel(caps[i]); offered[i] = h.capOffered(caps[i]); if (caps[i] == cur) at = i; }
-            PUi.add(box, choices(c, labels, at, offered, i -> {
+            int cols = labels.length >= 4 ? 2 : Math.max(1, labels.length);
+            PUi.add(box, prismChoiceGrid(c, labels, at, offered, cols, i -> {
                 h.cap(caps[i]);
                 target.setText(capText(h));
                 closeControl();
-                // a pick the game takes only at its next start (to or from Game owned, a limited game's 120): the pop-up opens again with its note,
-                // "Restart the game to apply 60 fps.", so the game running on at its old rate does not read as the pick not taken
                 if (h.capRunning() != h.cap()) openControl(from, CAP);
-            }), 8);
+            }), 12);
             String note = h.capNote();
-            if (note != null) { TextView n = PUi.small(c, note); n.setTextColor(labelCol); PUi.add(box, n, 8); }
+            if (note != null) {
+                TextView n = PUi.small(c, note);
+                n.setTextColor(text2);
+                n.setTypeface(prismFont);
+                PUi.add(box, n, 10);
+            }
         }
-        PanelPolish.apply(box);   // as the top screen panel's choices: up to 4 short ones one track, more a list with round marks
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.min(PUi.dp(c, 360), getWidth() - 2 * PUi.dp(c, 24)), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        View shown = box;
-        if (kind == FG) { android.widget.ScrollView sv = new android.widget.ScrollView(c); sv.addView(box); shown = sv; }   // four settings: taller than a small screen
-        scrim.addView(shown, lp);
+
+        int maxW = PUi.dp(c, kind == FG ? 620 : 400);
+        int modalW = Math.min(maxW, Math.max(PUi.dp(c, 280), getWidth() - 2 * PUi.dp(c, 20)));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(modalW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        android.widget.ScrollView sv = new android.widget.ScrollView(c);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(box);
+        scrim.addView(sv, lp);
         popup = scrim;
         addView(scrim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** Restyles any Lsfg.rows control node (RadioGroup, CheckBox, SeekBar, TextView) into crisp high-contrast Prism Home styling. */
+    private void styleFgNode(Context c, View v, boolean firstInCard) {
+        if (v instanceof android.widget.RadioGroup) {
+            android.widget.RadioGroup rg = (android.widget.RadioGroup) v;
+            rg.setOrientation(LinearLayout.VERTICAL);
+            int n = rg.getChildCount();
+            for (int i = 0; i < n; i++) {
+                View ch = rg.getChildAt(i);
+                if (ch instanceof android.widget.RadioButton) {
+                    stylePrismRadio(c, (android.widget.RadioButton) ch, i > 0);
+                }
+            }
+            rg.setOnCheckedChangeListener((group, checkedId) -> {
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    View ch = group.getChildAt(i);
+                    if (ch instanceof android.widget.RadioButton) refreshPrismRadio(c, (android.widget.RadioButton) ch);
+                }
+            });
+        } else if (v instanceof android.widget.CheckBox) {
+            android.widget.CheckBox cb = (android.widget.CheckBox) v;
+            cb.setTextColor(text);
+            cb.setTypeface(prismFont);
+            cb.setTextSize(14f);
+            cb.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
+        } else if (v instanceof android.widget.SeekBar) {
+            android.widget.SeekBar sb = (android.widget.SeekBar) v;
+            sb.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+            sb.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
+        } else if (v instanceof TextView) {
+            TextView tv = (TextView) v;
+            if (firstInCard) {
+                tv.setTextColor(accent);
+                tv.setTypeface(prismBold);
+                tv.setTextSize(12f);
+                tv.setAllCaps(true);
+                tv.setLetterSpacing(0.08f);
+            } else {
+                tv.setTextColor(text2);
+                tv.setTypeface(prismFont);
+                tv.setTextSize(12.5f);
+            }
+        } else if (v instanceof ViewGroup) {
+            ViewGroup vg = (ViewGroup) v;
+            for (int i = 0; i < vg.getChildCount(); i++) styleFgNode(c, vg.getChildAt(i), false);
+        }
+    }
+
+    private void stylePrismRadio(Context c, android.widget.RadioButton rb, boolean topGap) {
+        rb.setButtonDrawable(null);
+        rb.setTypeface(prismBold);
+        rb.setTextSize(13.5f);
+        rb.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        int ph = PUi.dp(c, 12), pv = PUi.dp(c, 8);
+        rb.setPadding(ph, pv, ph, pv);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (topGap) lp.topMargin = PUi.dp(c, 5);
+        rb.setLayoutParams(lp);
+        refreshPrismRadio(c, rb);
+        rb.setOnCheckedChangeListener((btn, checked) -> refreshPrismRadio(c, rb));
+    }
+
+    private void refreshPrismRadio(Context c, android.widget.RadioButton rb) {
+        boolean on = rb.isChecked();
+        boolean en = rb.isEnabled();
+        rb.setBackground(PUi.round(on ? accent : cardBgCol, PUi.dp(c, 8), on ? accent : edge, PUi.dp(c, 1)));
+        rb.setTextColor(on ? dev.onyx.ui.OnyxTheme.onAccent(c) : (en ? text : text2));
+        rb.setAlpha(en ? 1f : 0.45f);
+    }
+
+    /** Clean multi-column Prism Home choice grid for Console Mode, Frame Rate Cap, Layout, and Graph toggles. */
+    private LinearLayout prismChoiceGrid(Context c, String[] labels, int picked, boolean[] enabled, int cols, java.util.function.IntConsumer pick) {
+        LinearLayout col = column(c);
+        int gap = PUi.dp(c, 8);
+        for (int i = 0; i < labels.length; i += cols) {
+            LinearLayout row = PUi.row(c);
+            for (int j = 0; j < cols; j++) {
+                int idx = i + j;
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (j > 0) lp.leftMargin = gap;
+                if (idx < labels.length) {
+                    boolean active = idx == picked;
+                    boolean en = enabled == null || enabled[idx];
+                    TextView btn = prismPillButton(c, labels[idx], active, v -> {
+                        if (!en) return;
+                        Haptics.play(v, Haptics.Word.CLICK);
+                        pick.accept(idx);
+                    });
+                    btn.setEnabled(en);
+                    if (!en) btn.setAlpha(0.42f);
+                    row.addView(btn, lp);
+                } else {
+                    row.addView(new View(c), lp);
+                }
+            }
+            PUi.add(col, row, i == 0 ? 0 : gap);
+        }
+        return col;
+    }
+
+    private TextView prismPillButton(Context c, String label, boolean primary, View.OnClickListener onClick) {
+        TextView tv = new TextView(c);
+        tv.setText(label);
+        tv.setTypeface(prismBold);
+        tv.setTextSize(13.5f);
+        tv.setGravity(Gravity.CENTER);
+        tv.setSingleLine(true);
+        tv.setEllipsize(TextUtils.TruncateAt.END);
+        tv.setTextColor(primary ? dev.onyx.ui.OnyxTheme.onAccent(c) : text);
+        int ph = PUi.dp(c, 14), pv = PUi.dp(c, 9);
+        tv.setPadding(ph, pv, ph, pv);
+        tv.setBackground(PUi.round(primary ? accent : tileBg, PUi.dp(c, 8), primary ? accent : edge, PUi.dp(c, 1)));
+        tv.setClickable(true);
+        tv.setFocusable(true);
+        tv.setOnClickListener(onClick);
+        return tv;
     }
 
     /** The cap pill's text: the cap the game runs at ("120 FPS", "Game owned"), and the picked one while it waits for a restart ("120 \u2192 90 FPS", "60 FPS → Game") */
@@ -1041,106 +1230,178 @@ public final class StatsView extends FrameLayout {
         touchedAt = SystemClock.elapsedRealtime();
     }
 
-    /** Presets, the items shown and the burn-in guards; each change is kept at once (PeanutsPrefs) and the page made again behind the sheet */
+    /** Prism Home / Switch OS styled Bottom Screen Settings sheet (opened from the top-right cogs button). */
     private View sheet(Context c) {
         FrameLayout f = new FrameLayout(c);
-        f.setBackgroundColor(blend(black && dark ? Color.BLACK : pageBg, Color.BLACK, 0.1f) & 0xF7FFFFFF);   // a light theme's words need its own ground, black page or not
-        f.setClickable(true);   // touches stop here, not on the card under it
+        f.setBackgroundColor(pageBg);
+        f.setClickable(true);
         ScrollView sv = new ScrollView(c);
         sv.setFillViewport(true);
         sv.setVerticalScrollBarEnabled(false);
-        LinearLayout col = column(c);
-        int pad = PUi.dp(c, 16);
-        col.setPadding(pad + PUi.dp(c, 2), pad, pad + PUi.dp(c, 2), pad);
-        // as the top screen's side panel (SidePanel, PanelPolish): a boxed back button beside the title, the presets one track, a switch a row
-        col.addView(sheetHead(c, "Bottom Screen Stats", "Close", v -> openSheet(false)));
 
-        PUi.add(col, section(c, "Preset"), 16);
-        android.widget.RadioGroup seg = new android.widget.RadioGroup(c);   // PanelPolish makes it one track, the picked one brown
+        LinearLayout outer = column(c);
+        int pad = PUi.dp(c, 18);
+        outer.setPadding(pad, PUi.dp(c, 14), pad, pad);
+        outer.addView(sheetHead(c, "Bottom Screen", "Back", v -> openSheet(false)));
+
+        View headRule = new View(c);
+        headRule.setBackgroundColor(edge);
+        PUi.add(outer, headRule, 10, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(c, 1)));
+
+        // Left card: Layout & Graph presets + Close Companion control
+        LinearLayout leftCol = column(c);
+
+        LinearLayout layoutCard = prismCard(c);
+        layoutCard.addView(section(c, "Stats Layout"));
         String now = StatsConfig.match(shown);
-        String[] names = {"Simple", "Full"};   // two presets; what each shows is fixed (no picking items by hand)
         String[] keys = {StatsConfig.SIMPLE, StatsConfig.FULL};
-        for (int i = 0; i < keys.length; i++) {
-            String k = keys[i];
-            android.widget.RadioButton b = new android.widget.RadioButton(c);
-            b.setId(View.generateViewId());
-            b.setText(names[i]);
-            b.setTextSize(15);
-            seg.addView(b);
-            b.setChecked(k.equals(now));
-            b.setOnClickListener(v -> { Haptics.play(v, Haptics.Word.CLICK); setShown(StatsConfig.preset(k)); });
-        }
-        PUi.add(col, seg, 8);
-
-        if (shown.contains(StatsConfig.GRAPH)) {   // where the graph opens; a tap on it still switches
-            PUi.add(col, section(c, "Graph"), 16);
+        PUi.add(layoutCard, prismChoiceGrid(c, new String[] {"Simple", "Full"},
+                StatsConfig.SIMPLE.equals(now) ? 0 : 1, new boolean[] {true, true}, 2,
+                i -> setShown(StatsConfig.preset(keys[i]))), 8);
+        if (shown.contains(StatsConfig.GRAPH)) {
+            PUi.add(layoutCard, section(c, "Frame-Time Graph"), 14);
             boolean liveNow = PeanutsPrefs.statsGraphLive(getContext());
-            PUi.add(col, choices(c, new String[] {"Last 30 s", "Live"}, liveNow ? 1 : 0, new boolean[] {true, true},
+            PUi.add(layoutCard, prismChoiceGrid(c, new String[] {"Last 30 s", "Live"},
+                    liveNow ? 1 : 0, new boolean[] {true, true}, 2,
                     i -> { PeanutsPrefs.statsGraphLive(getContext(), i == 1); build(); }), 8);
         }
+        leftCol.addView(layoutCard, PUi.fill());
 
-        // the screen: its brightness (a veil over this page only) and the black page; then the burn-in guards. Dim fixed labels and black after 30 min
-        // are no longer offered (build)
-        PUi.add(col, section(c, "Screen"), 16);
-        // name left, value right, as PanelPolish makes a slider's label, but in the theme's words: its row (valued) is the dark panel's light grey
+        // Close Companion card (frees bottom screen for Android/other apps while game keeps running)
+        LinearLayout compCard = prismCard(c);
+        compCard.addView(section(c, "Companion Screen"));
+        TextView closeCompBtn = prismPillButton(c, "Close Companion", true, v -> {
+            Haptics.play(v, Haptics.Word.CLICK);
+            openSheet(false);
+            dev.peanuts.Companion.closeForRun(dev.peanuts.Companion.activeGame());
+        });
+        PUi.add(compCard, closeCompBtn, 10, PUi.fill());
+        TextView compNote = PUi.small(c, "Closes the bottom screen so you can use other apps while playing. Returns automatically when you exit the game.");
+        compNote.setTextColor(text2);
+        compNote.setTypeface(prismFont);
+        PUi.add(compCard, compNote, 8);
+        PUi.add(leftCol, compCard, 12);
+
+        // Right card: Display & OLED Burn-In Guard + Stats Guide
+        LinearLayout rightCol = column(c);
+
+        LinearLayout dispCard = prismCard(c);
+        dispCard.addView(section(c, "Display & OLED Guard"));
         LinearLayout brow = PUi.row(c);
-        TextView bn = PUi.text(c, "Brightness", 16, R.color.bn_text, 400), bl = PUi.text(c, PeanutsPrefs.statsBrightness(getContext()) + " %", 16, R.color.bn_text, 400);
+        brow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView bn = PUi.text(c, "Brightness", 14.5f, R.color.bn_text, 600);
         bn.setTextColor(text);
-        bl.setTextColor(text);
-        bl.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        bn.setTypeface(prismFont);
+        TextView bl = PUi.text(c, PeanutsPrefs.statsBrightness(getContext()) + "%", 14.5f, R.color.bn_text, 700);
+        bl.setTextColor(accent);
+        bl.setTypeface(prismBold);
         brow.addView(bn, PUi.weight());
         brow.addView(bl, PUi.wrap());
-        PUi.add(col, brow, 4);
+        PUi.add(dispCard, brow, 10);
+
         android.widget.SeekBar bright = new android.widget.SeekBar(c);
-        bright.setMax(70);   // 30..100 %
+        bright.setMax(70);
         bright.setProgress(PeanutsPrefs.statsBrightness(getContext()) - 30);
+        bright.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+        bright.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
         bright.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(android.widget.SeekBar s, int p, boolean user) {
                 if (!user) return;
                 PeanutsPrefs.statsBrightness(getContext(), p + 30);
-                bl.setText((p + 30) + " %");
+                bl.setText((p + 30) + "%");
                 if (stage == 0) dim.setAlpha(veil());
             }
             @Override public void onStartTrackingTouch(android.widget.SeekBar s) {}
             @Override public void onStopTrackingTouch(android.widget.SeekBar s) {}
         });
-        PUi.add(col, bright, 2);
+        PUi.add(dispCard, bright, 4);
+
         String[] guards = {StatsConfig.BLACK, StatsConfig.SHIFT, StatsConfig.AUTO_DIM};
-        String[] guardNames = {"Black background", "Pixel shifter", "Dim after 10 min"};
+        String[] guardNames = {"Black background (OLED)", "Pixel shifter", "Dim after 10 min"};
         for (int i = 0; i < guards.length; i++) {
             String k = guards[i];
-            half(c, col, toggle(c, guardNames[i], PeanutsPrefs.statsGuard(getContext(), k), v -> {
+            PUi.add(dispCard, prismToggleRow(c, guardNames[i], PeanutsPrefs.statsGuard(getContext(), k), v -> {
                 PeanutsPrefs.statsGuard(getContext(), k, !PeanutsPrefs.statsGuard(getContext(), k));
                 build();
-            }));
+            }), i == 0 ? 10 : 6);
         }
+        rightCol.addView(dispCard, PUi.fill());
 
-        // the guide on a page of its own (reading, not a setting), as the top screen menu's rows that open a page
         ScrollView guide = guidePage(c);
-        View hair = new View(c);
-        hair.setBackgroundColor(edge);
-        PUi.add(col, hair, 14, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(c, 1)));
+        LinearLayout guideCard = prismCard(c);
         LinearLayout gr = PUi.row(c);
         gr.setGravity(Gravity.CENTER_VERTICAL);
-        gr.setMinimumHeight(PUi.dp(c, 44));
-        TextView gn = PUi.text(c, "Guide", 16, R.color.bn_text, 400);
+        TextView gn = PUi.text(c, "Stats Guide", 15, R.color.bn_text, 700);
         gn.setTextColor(text);
+        gn.setTypeface(prismBold);
         gr.addView(gn, PUi.weight());
-        TextView chev = PUi.text(c, "›", 20, R.color.bn_text_2, 400);
-        chev.setTextColor(text2);
+        TextView chev = PUi.text(c, "\u203A", 20, R.color.bn_text_2, 700);
+        chev.setTextColor(accent);
         gr.addView(chev, PUi.wrap());
-        gr.setOnClickListener(v -> { Haptics.play(v, Haptics.Word.CLICK); sv.setVisibility(View.GONE); guide.setVisibility(View.VISIBLE); });
-        PUi.add(col, gr, 4);
-        TextView note = PUi.small(c, "Tip: hold any number to see what it means. Kept for every game; a touch wakes a dimmed screen.");
-        note.setTextColor(labelCol);
-        PUi.add(col, note, 6);
-        PanelPolish.apply(col);
-        sv.addView(col);
+        guideCard.addView(gr, PUi.fill());
+        TextView tip = PUi.small(c, "Hold any stat tile to see what it means.");
+        tip.setTextColor(text2);
+        tip.setTypeface(prismFont);
+        PUi.add(guideCard, tip, 4);
+        guideCard.setClickable(true);
+        guideCard.setOnClickListener(v -> { Haptics.play(v, Haptics.Word.CLICK); sv.setVisibility(View.GONE); guide.setVisibility(View.VISIBLE); });
+        PUi.add(rightCol, guideCard, 12);
+
+        Configuration cfg = c.getResources().getConfiguration();
+        boolean twoCols = cfg.screenWidthDp >= 500;
+        if (twoCols) {
+            LinearLayout cols = PUi.row(c);
+            cols.setBaselineAligned(false);
+            cols.addView(leftCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            rl.leftMargin = PUi.dp(c, 12);
+            cols.addView(rightCol, rl);
+            PUi.add(outer, cols, 14);
+        } else {
+            PUi.add(outer, leftCol, 14);
+            PUi.add(outer, rightCol, 12);
+        }
+
+        sv.addView(outer);
         f.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         guide.setVisibility(View.GONE);
         f.addView(guide, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         guideBack = () -> { guide.setVisibility(View.GONE); sv.setVisibility(View.VISIBLE); };
         return f;
+    }
+
+    private LinearLayout prismCard(Context c) {
+        LinearLayout k = column(c);
+        k.setBackground(PUi.round(cardBgCol, PUi.dp(c, 12), edge, PUi.dp(c, 1)));
+        int p = PUi.dp(c, 14);
+        k.setPadding(p, p, p, p);
+        return k;
+    }
+
+    private LinearLayout prismToggleRow(Context c, String label, boolean on, View.OnClickListener onClick) {
+        LinearLayout row = PUi.row(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(PUi.round(tileBg, PUi.dp(c, 8), edge, PUi.dp(c, 0.75f)));
+        int ph = PUi.dp(c, 12), pv = PUi.dp(c, 9);
+        row.setPadding(ph, pv, ph, pv);
+        TextView tv = PUi.text(c, label, 14f, R.color.bn_text, 500);
+        tv.setTextColor(text);
+        tv.setTypeface(prismFont);
+        row.addView(tv, PUi.weight());
+
+        TextView pill = new TextView(c);
+        pill.setText(on ? "ON" : "OFF");
+        pill.setTypeface(prismBold);
+        pill.setTextSize(11.5f);
+        pill.setTextColor(on ? dev.onyx.ui.OnyxTheme.onAccent(c) : text2);
+        pill.setPadding(PUi.dp(c, 10), PUi.dp(c, 4), PUi.dp(c, 10), PUi.dp(c, 4));
+        pill.setBackground(PUi.round(on ? accent : cardBgCol, PUi.dp(c, 12), on ? accent : edge, PUi.dp(c, 1)));
+        row.addView(pill, gapLeft(c, 8));
+
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setOnClickListener(v -> { Haptics.play(v, Haptics.Word.CLICK); onClick.onClick(v); });
+        return row;
     }
 
     private Runnable guideBack;   // the guide page's back: to the sheet
@@ -1150,12 +1411,12 @@ public final class StatsView extends FrameLayout {
         LinearLayout head = PUi.row(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
         ImageView close = PUi.iconButton(c, R.drawable.ic_back, backLabel, PUi.Kind.QUIET, v -> { Haptics.play(v, Haptics.Word.TICK); back.onClick(v); });
-        android.graphics.drawable.Drawable bs = Look.icon(c, "back", Look.Ink.MENU);
-        if (bs != null && dark) close.setImageDrawable(bs); else close.setColorFilter(text);
-        close.setBackground(PUi.round(tileBg, PUi.dp(c, 12), 0, 0));
-        head.addView(close, new LinearLayout.LayoutParams(PUi.dp(c, 44), PUi.dp(c, 44)));
-        TextView t = PUi.text(c, title, 22, R.color.bn_text, 400);
+        close.setColorFilter(monoIconInk(), android.graphics.PorterDuff.Mode.SRC_IN);
+        close.setBackground(PUi.round(tileBg, PUi.dp(c, 10), edge, PUi.dp(c, 1)));
+        head.addView(close, new LinearLayout.LayoutParams(PUi.dp(c, 40), PUi.dp(c, 40)));
+        TextView t = PUi.text(c, title, 20, R.color.bn_text, 700);
         t.setTextColor(text);
+        t.setTypeface(prismBold);
         LinearLayout.LayoutParams tl = PUi.weight();
         tl.leftMargin = PUi.dp(c, 14);
         head.addView(t, tl);
@@ -1198,6 +1459,7 @@ public final class StatsView extends FrameLayout {
     private TextView section(Context c, String s) {
         TextView t = PUi.text(c, s, 12, R.color.bn_text_2, 700);
         t.setTextColor(accent);
+        t.setTypeface(prismBold);
         t.setAllCaps(true);
         t.setLetterSpacing(0.08f);
         return t;
@@ -1268,7 +1530,7 @@ public final class StatsView extends FrameLayout {
         TextView v = PUi.text(c, "—", bigTiles ? 28 : 16, R.color.bn_text, 500);   // Simple: a step under the frame rate, which leads
         if (bigTiles) v.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 28);   // dp, not sp: as the frame rate
         v.setTextColor(text);
-        v.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));   // medium, as the top screen panel
+        v.setTypeface(prismBold);
         v.setSingleLine(true);
         t.addView(v);
         LinearLayout l = PUi.row(c);
@@ -1325,7 +1587,7 @@ public final class StatsView extends FrameLayout {
             case StatsConfig.SOC: icon = "temp"; title = "Temp"; col = cSoc; break;
             case StatsConfig.BAT: icon = "battery"; title = "Power"; col = cBat; break;
             case StatsConfig.RAM: icon = "storage"; title = "RAM"; col = cMem; break;
-            case StatsConfig.RUN: icon = "clock"; title = "Time"; col = PUi.col(c, R.color.bn_banana); break;
+            case StatsConfig.RUN: icon = "clock"; title = "Time"; col = accent; break;
             default: return;   // not one of Simple's: as it is
         }
         View value = t.getChildAt(0), line = t.getChildAt(1), meter = t.getChildCount() > 2 ? t.getChildAt(2) : null;
@@ -1362,7 +1624,7 @@ public final class StatsView extends FrameLayout {
     }
 
     private android.graphics.drawable.Drawable bentoBack(Context c, boolean black, int cardBg) {
-        return PUi.round(cardBg, PUi.dp(c, 20), edge, PUi.dp(c, 1));
+        return PUi.round(cardBg, PUi.dp(c, 12), edge, PUi.dp(c, 1));
     }
 
     /** Strictly monochrome icon ink on the bottom stats surface: black in Light mode, white in Dark mode. */

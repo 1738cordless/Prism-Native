@@ -98,18 +98,48 @@ public final class PeanutsTab extends LinearLayout {
         live.add(() -> powerLine.setText(Power.line(a)));
         addView(note(a, "Battery target sets the frame rate cap, as Performance does, and keeps it for this game. With a time to play for, Prism Native moves the cap a step down or up every 30 seconds so the battery lasts, for this session."));
 
-        // The bottom screen, while the game shows Peanuts' own page there (no companion has it)
-        if (dev.peanuts.ui.GameScreen.playing()) {
+        // The bottom screen: Close/Show companion (frees the bottom screen for other apps while the game keeps running) + Stats/Cover/Off selector
+        Boolean compShown = dev.peanuts.Companion.screenShown(a);
+        if (dev.peanuts.ui.GameScreen.playing() || compShown != null) {
             addView(head(a, "Bottom screen", null));
-            RadioGroup page = new RadioGroup(a);
-            String[] pages = {dev.peanuts.PeanutsPrefs.GAMES_STATS, dev.peanuts.PeanutsPrefs.GAMES_COVER, dev.peanuts.PeanutsPrefs.GAMES_OFF};
-            String[] names = {"Stats", "Cover", "Off"};
-            for (int i = 0; i < pages.length; i++) { RadioButton b = new RadioButton(a); b.setId(7200 + i); b.setText(names[i]); page.addView(b); }
-            int cur = java.util.Arrays.asList(pages).indexOf(dev.peanuts.ui.GameScreen.page(a));
-            page.check(7200 + Math.max(0, cur));
-            page.setOnCheckedChangeListener((gr, id) -> dev.peanuts.ui.GameScreen.page(a, pages[id - 7200]));
-            addView(page);
-            addView(note(a, "For this game, at once and at its next starts. Off keeps the bottom screen black, which saves battery."));
+            if (compShown != null) {
+                TextView closeComp = new TextView(a);
+                closeComp.setText(compShown ? "Close companion (free bottom screen)" : "Show companion on bottom screen");
+                closeComp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+                closeComp.setTypeface(Typeface.create(dev.onyx.ui.OnyxTheme.switchFont(a), Typeface.BOLD));
+                closeComp.setTextColor(dev.onyx.ui.OnyxTheme.onAccent(a));
+                closeComp.setGravity(Gravity.CENTER);
+                int padH = dev.peanuts.ui.PUi.dp(a, 14), padV = dev.peanuts.ui.PUi.dp(a, 10);
+                closeComp.setPadding(padH, padV, padH, padV);
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                bg.setColor(dev.onyx.ui.OnyxTheme.focusBase(a));
+                bg.setCornerRadius(dev.peanuts.ui.PUi.dp(a, 8));
+                closeComp.setBackground(bg);
+                closeComp.setClickable(true);
+                closeComp.setFocusable(true);
+                closeComp.setOnClickListener(v -> {
+                    Boolean now = dev.peanuts.Companion.toggleScreen(a);
+                    if (now != null) {
+                        closeComp.setText(now ? "Close companion (free bottom screen)" : "Show companion on bottom screen");
+                    }
+                });
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                clp.topMargin = dev.peanuts.ui.PUi.dp(a, 6);
+                clp.bottomMargin = dev.peanuts.ui.PUi.dp(a, 6);
+                addView(closeComp, clp);
+                addView(note(a, "Closes the companion on the bottom screen so you can use other apps while playing. Automatically returns when you exit the game."));
+            }
+            if (dev.peanuts.ui.GameScreen.playing()) {
+                RadioGroup page = new RadioGroup(a);
+                String[] pages = {dev.peanuts.PeanutsPrefs.GAMES_STATS, dev.peanuts.PeanutsPrefs.GAMES_COVER, dev.peanuts.PeanutsPrefs.GAMES_OFF};
+                String[] names = {"Stats", "Cover", "Off"};
+                for (int i = 0; i < pages.length; i++) { RadioButton b = new RadioButton(a); b.setId(7200 + i); b.setText(names[i]); page.addView(b); }
+                int cur = java.util.Arrays.asList(pages).indexOf(dev.peanuts.ui.GameScreen.page(a));
+                page.check(7200 + Math.max(0, cur));
+                page.setOnCheckedChangeListener((gr, id) -> dev.peanuts.ui.GameScreen.page(a, pages[id - 7200]));
+                addView(page);
+                addView(note(a, "For this game, at once and at its next starts. Off keeps the bottom screen black, which saves battery."));
+            }
         }
 
         // Save guard (beta)

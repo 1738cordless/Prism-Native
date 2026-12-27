@@ -426,6 +426,20 @@ public final class Companion {
     /** Whether the second display shows the companion or Peanuts' page now (what {@link #toggleScreen} would hide); null when toggleScreen could do nothing. The adb control's game command */
     public static Boolean screenShown(Activity game) { return canToggle(game) ? !hidden && screenIsUp() : null; }
 
+    /** The currently active game activity running with the companion host (used by StatsView's Close companion button). */
+    public static Activity activeGame() { return decidingGame; }
+
+    /** Closes/hides the bottom-screen companion or stats page for this session so the user can freely use the bottom screen while the game keeps running; returns automatically when exiting the game. */
+    public static boolean closeForRun(Activity game) {
+        Activity g = game != null ? game : decidingGame;
+        if (g == null || !canToggle(g)) return false;
+        if (!hidden && screenIsUp()) {
+            Boolean res = toggleScreen(g);
+            return Boolean.FALSE.equals(res);
+        }
+        return false;
+    }
+
     /** Starts the game hold and, once the host has decided whether a companion loaded, shows it (or leaves the display alone). Keeps trying as displays come and go. */
     public static void start(Activity game, String gameName) {
         if (listener != null) return;
