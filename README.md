@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/1738cordless/Prism-Native/releases"><img src="https://img.shields.io/badge/release-v0.4.21-1892DD?style=flat-square" alt="Release v0.4.21" /></a>
+  <a href="https://github.com/1738cordless/Prism-Native/releases"><img src="https://img.shields.io/badge/release-v0.4.22-1892DD?style=flat-square" alt="Release v0.4.22" /></a>
   <img src="https://img.shields.io/badge/Android-12%2B%20(arm64--v8a)-2B2E35?style=flat-square" alt="Android 12+ arm64-v8a" />
   <a href="SUPPORTED_GAMES.md"><img src="https://img.shields.io/badge/supported%20games-319%20(266%20S1%20%2B%2053%20S2)-00A89D?style=flat-square" alt="Supported Games" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-4A5568?style=flat-square" alt="License GPL-3.0-or-later" /></a>
