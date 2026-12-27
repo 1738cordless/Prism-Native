@@ -1,0 +1,42 @@
+# Game profile of Littlewood (Switch, base game v0 / 1.0).
+# Unity 2019.4.3f1 IL2CPP, SDK 10, NVN. Generated from an extracted dump; awaiting on-device boot verification.
+
+# ---- Identity ----
+title_id	0100D1600EEBC000
+program_id	0100D1600EEBC000
+
+# ---- App ----
+name	Littlewood
+ipa	Littlewood.ipa
+app_category	public.app-category.role-playing-games
+
+# ---- Versions ----
+build	v0	1.0	main=e85f10c228683f4b972e2eb10cde1b63	subsdk0=84e50460493a12f26100e5150fbff271	sdk=d9add76fc264863d85fbbd1d70076c76
+package	v0
+shader_versions	v0
+baseline	3
+
+# ---- Files ----
+modules	main subsdk0 sdk
+romfs_marker	Data/globalgamemanagers
+zip_store	.assets:.dat:.png:.resource:.ress:.metallib
+
+# ---- Memory ----
+# NPDM declares 16 MB system resource and 39-bit address space.
+mem_reserve	0x140000000
+mem_alias	0x118000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+address_space	39
+sys_resource	0x1000000
+
+# ---- Frame rate ----
+present_interval	display
+fps_limit	60
+fps_limit_max	120
+fps_limit_min	30
+fps_limit_present	1
+
+# ---- Shader split ----
+shader_groups	/Data/=data
+shader_note	Littlewood 1.0 shaders (Unity 2019.4.3f1, NVN)

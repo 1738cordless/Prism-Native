@@ -62,6 +62,7 @@ final class LibraryScanner {
     enum VersionState { NOT_IN_APP, FILE_GONE, UNSUPPORTED, SUPPORTED_OTHER, RECOMMENDED, UNKNOWN }
     private static final String PROBE_CACHE_VER = "|v2";   // bump when probe output changes so older cached entries re-probe once after an update
     private static final Pattern HEX16 = Pattern.compile("(?<![0-9A-Fa-f])([0-9A-Fa-f]{16})(?![0-9A-Fa-f])");
+    private static final Pattern VER_TAG = Pattern.compile("\\[[vV](\\d+)\\]");
     private static final Set<String> EXT = new HashSet<>(Arrays.asList(".nsp", ".xci", ".nsz", ".xcz", ".nup"));   // .nsz / .xcz: compressed with nsz (issue #149)
 
     /** One title inside a file or folder: a base, an update or a DLC */
@@ -316,7 +317,15 @@ final class LibraryScanner {
             if (take > 0 && same == null) same = u;   // the version picked, in another file now (or inside the .nup)
         }
         if (chosen == null) chosen = same;
-        return chosen != null ? chosen : t.updates.isEmpty() ? null : t.updates.get(0);   // sorted newest first
+        if (chosen != null) return chosen;
+        if (t.updates.isEmpty()) return null;
+        if (!t.supportedBuilds.isEmpty()) {
+            if (t.recommendedVersion > 0) {
+                for (Source u : t.updates) if (u.version == t.recommendedVersion) return u;
+            }
+            for (Source u : t.updates) if (t.supportedBuilds.containsKey(u.version)) return u;
+        }
+        return t.updates.get(0);   // sorted newest first
     }
 
     /** The player's choice of update (PeanutsPrefs.takeUpdate); a version that is not found any more is no choice */
@@ -340,31 +349,103 @@ final class LibraryScanner {
     static VersionState versionState(Context c, Title t) {
         Source up = update(c, t);
         if (fileGone(t.base) || fileGone(up)) return VersionState.FILE_GONE;
-        if (t.supportedBuilds.isEmpty()) return VersionState.UNKNOWN;   // no profile builds data (the reflective read failed, or game.tsv names none): never blocks Build
-        long v = up != null ? up.version : baseVersion(t);
-        if (v < 0) return VersionState.UNKNOWN;   // a version not read (a plaintext NSP's snapshot): as GameSheet.chosenVersionState, never blocks Build
-        if (!t.supportedBuilds.containsKey(v)) {
-            if (matchesSupportedBuildId(t.launch)) return VersionState.RECOMMENDED;
-            return VersionState.UNSUPPORTED;
+        return evaluateVersionState(t, up);
+    }
+
+    /** Shared version-state evaluation for LibraryScanner, GameSheet.chosenVersionState, and GameSheet.wouldAsk. */
+    static VersionState evaluateVersionState(Title t, Source chosenUpdate) {
+        if (t == null || t.supportedBuilds.isEmpty()) return VersionState.UNKNOWN;   // no profile builds data: never blocks Build
+        long v = chosenUpdate != null ? chosenUpdate.version : baseVersion(t);
+        if (v < 0) return VersionState.UNKNOWN;   // a version not read (a plaintext NSP's snapshot): never blocks Build
+        if (t.supportedBuilds.containsKey(v)) {
+            return v == t.recommendedVersion ? VersionState.RECOMMENDED : VersionState.SUPPORTED_OTHER;
         }
-        return v == t.recommendedVersion ? VersionState.RECOMMENDED : VersionState.SUPPORTED_OTHER;
+        // Check actual NSO build IDs on any local dump / .nup / plaintext NSP before calling it unsupported.
+        if (matchesSupportedBuildId(t.launch, t.titleId)) return VersionState.RECOMMENDED;
+        if (t.base != null && (t.base.isNup() || t.base.isDump() || t.base.plainNsp)
+                && matchesSupportedBuildId(t.base.file, t.titleId)) return VersionState.RECOMMENDED;
+        if (chosenUpdate != null && (chosenUpdate.isNup() || chosenUpdate.isDump())
+                && matchesSupportedBuildId(chosenUpdate.file, t.titleId)) return VersionState.RECOMMENDED;
+        // Fallback for repacked/merged NSP/XCI files or pre-key filename scans whose CNMT integer is 0 or differs
+        // while the filename carries a supported [v<N>] tag or exact display version string (e.g. 1.0.6.b, 1.10).
+        File checkFile = chosenUpdate != null ? chosenUpdate.file : (t.base != null ? t.base.file : null);
+        long matched = matchFilenameVersion(checkFile, t.supportedBuilds, v == 0);
+        if (matched >= 0) {
+            return matched == t.recommendedVersion ? VersionState.RECOMMENDED : VersionState.SUPPORTED_OTHER;
+        }
+        return VersionState.UNSUPPORTED;
+    }
+
+    private static long parseFilenameVersionTag(String fileName) {
+        if (fileName == null || fileName.isEmpty()) return -1;
+        Matcher m = VER_TAG.matcher(fileName);
+        if (m.find()) {
+            try { return Long.parseLong(m.group(1)); } catch (NumberFormatException ignored) {}
+        }
+        return -1;
+    }
+
+    private static long matchFilenameVersion(File f, Map<Long, String> supportedBuilds, boolean allowBaseTag) {
+        if (f == null || supportedBuilds == null || supportedBuilds.isEmpty()) return -1;
+        String name = f.getName();
+        if (name == null || name.isEmpty()) return -1;
+        long tagVer = parseFilenameVersionTag(name);
+        if (tagVer >= 0 && (allowBaseTag || tagVer > 0) && supportedBuilds.containsKey(tagVer)) return tagVer;
+        String lower = name.toLowerCase(Locale.ROOT);
+        for (Map.Entry<Long, String> e : supportedBuilds.entrySet()) {
+            String disp = e.getValue();
+            if (disp == null) continue;
+            String d = disp.trim().toLowerCase(Locale.ROOT);
+            if (d.length() < 3 || !d.contains(".")) continue;   // require a structured version like 1.0 / 1.0.6.b / 1.10
+            if (e.getKey() == 0 && !allowBaseTag) continue;
+            Pattern p = Pattern.compile("(?<![0-9a-z.])v?" + Pattern.quote(d) + "(?![0-9a-z.])");
+            if (p.matcher(lower).find()) return e.getKey();
+        }
+        return -1;
     }
 
     /** True when an already-imported dump (.nup or folder) matches a registered build row by NSO build ID (even if its update integer differs). */
-    static boolean matchesSupportedBuildId(File dump) {
+    static boolean matchesSupportedBuildId(File dump) { return matchesSupportedBuildId(dump, null); }
+
+    static boolean matchesSupportedBuildId(File dump, String titleId) {
         if (dump == null || !dump.exists()) return false;
         try {
             Class<?> dl = Class.forName(NXP + "DumpLayout");
             Method find = dl.getDeclaredMethod("find", File.class, boolean.class);
             find.setAccessible(true);
             Object found = find.invoke(null, dump, false);
-            if (found == null) return false;
-            java.lang.reflect.Field err = found.getClass().getDeclaredField("error");
-            err.setAccessible(true);
-            return err.get(found) == null;
-        } catch (Throwable ignored) {
-            return false;
+            if (found != null) {
+                java.lang.reflect.Field err = found.getClass().getDeclaredField("error");
+                err.setAccessible(true);
+                if (err.get(found) == null) return true;
+            }
+        } catch (Throwable ignored) {}
+        if (dump.isDirectory() && titleId != null && !titleId.isEmpty()) {
+            String mainId = dumpMainBuildId(dump);
+            if (mainId != null && LibraryWalk.versionOf(mainId, profileBuilds(titleId)) >= 0) return true;
         }
+        return false;
+    }
+
+    /** Reads the newest available exefs/main NSO build ID from a folder dump (updates/<newest>, base/, or flat exefs/). */
+    private static String dumpMainBuildId(File dump) {
+        if (dump == null || !dump.isDirectory()) return null;
+        File[] ups = new File(dump, "updates").listFiles(File::isDirectory);
+        if (ups != null) {
+            long bestV = -1;
+            File bestDir = null;
+            for (File u : ups) {
+                try {
+                    long uv = Long.parseLong(u.getName());
+                    if (uv > bestV && new File(LibraryWalk.root(u), "exefs/main").isFile()) { bestV = uv; bestDir = u; }
+                } catch (NumberFormatException ignored) {}
+            }
+            if (bestDir != null) {
+                String id = LibraryWalk.mainBuildId(LibraryWalk.root(bestDir));
+                if (id != null) return id;
+            }
+        }
+        return LibraryWalk.mainBuildId(dump);
     }
 
     private static boolean fileGone(Source s) {
@@ -424,7 +505,11 @@ final class LibraryScanner {
         long v = 0;
         File[] ups = new File(d, "updates").listFiles(File::isDirectory);
         if (ups != null) for (File u : ups) try { v = Math.max(v, Long.parseLong(u.getName())); } catch (NumberFormatException e) { /* not a version */ }
-        if (v == 0) v = Math.max(0, LibraryWalk.versionOf(LibraryWalk.mainBuildId(d), profileBuilds(id)));
+        Map<Long, Map<String, String>> builds = profileBuilds(id);
+        if (v == 0 || (builds != null && !builds.isEmpty() && !builds.containsKey(v))) {
+            long byId = LibraryWalk.versionOf(dumpMainBuildId(d), builds);
+            if (byId >= 0) v = byId;
+        }
         return Collections.singletonList(new Source(d, BASE, id, id, v, "", ""));
     }
 
@@ -518,12 +603,13 @@ final class LibraryScanner {
                 out.add(s);
             }
         }
-        if (out.isEmpty()) {   // no importer (or a file it could not read): the name's [title ID], its kind by the low bits
+        if (out.isEmpty()) {   // no importer (or a file it could not read): the name's [title ID] and optional [v<N>], its kind by the low bits
             Matcher m = HEX16.matcher(f.getName());
             if (m.find()) {
                 String id = m.group(1).toUpperCase(Locale.ROOT);
                 int kind = id.endsWith("000") ? BASE : id.endsWith("800") ? UPDATE : DLC;
-                out.add(new Source(f, kind, id, baseOf(id, kind), 0, "", ""));
+                long parsedVer = parseFilenameVersionTag(f.getName());
+                out.add(new Source(f, kind, id, baseOf(id, kind), Math.max(0L, parsedVer), "", ""));
             }
         }
         collection(out);

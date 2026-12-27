@@ -242,7 +242,7 @@ public final class PackService extends Service {
             //   the background, and a service that stops with a foreground start unanswered ends the process
             boolean ending = worker != null || !afterShortTool.isEmpty();
             int id = ending && !checkRunning ? NOTE : NOTE_CHECK;   // a job's end to post: its notification is the one in the foreground
-            try { startForeground(id, id == NOTE ? note(job) : note((Job) null), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC); }
+            try { startForeground(id, id == NOTE ? note(job) : note((Job) null), fgsType()); }
             catch (RuntimeException e) { Log.w(TAG, "check: startForeground refused: " + e); }
             if (!ending) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); }
             return START_NOT_STICKY;
@@ -280,7 +280,7 @@ public final class PackService extends Service {
             if (check) {
                 checking = false;
                 boolean waiting = !afterShortTool.isEmpty();   // a waiting job's foreground notification stays
-                try { startForeground(waiting ? NOTE : NOTE_CHECK, note(waiting ? job : null), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC); } catch (RuntimeException e) { Log.w(TAG, "check: startForeground refused: " + e); }
+                try { startForeground(waiting ? NOTE : NOTE_CHECK, note(waiting ? job : null), fgsType()); } catch (RuntimeException e) { Log.w(TAG, "check: startForeground refused: " + e); }
                 if (!waiting) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); }
                 return START_NOT_STICKY;
             }
@@ -408,10 +408,14 @@ public final class PackService extends Service {
         stopSelf();
     }
 
+    private static int fgsType() {
+        return android.os.Build.VERSION.SDK_INT >= 34 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE : ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC;
+    }
+
     private boolean startForeground(Job j) {
         try {
             // PEANUTS: the check's own notification from its start to its end's post (checkRunning: its finally clears `checking`, then works on for seconds)
-            startForeground(checking || checkRunning ? NOTE_CHECK : NOTE, note(j), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            startForeground(checking || checkRunning ? NOTE_CHECK : NOTE, note(j), fgsType());
             if (!checking && !checkRunning) nm.cancel(NOTE_CHECK);   // PEANUTS: a job that took the service from the check: the check's goes (Android cancels it too when the foreground id changes)
             return true;
         } catch (RuntimeException e) {   // ForegroundServiceStartNotAllowedException, or the type's time limit used up

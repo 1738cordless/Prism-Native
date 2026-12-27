@@ -399,6 +399,17 @@ public final class DumpLayout {   // PEANUTS: the library previews the same snap
                 if (ids != null) { f.version = v; f.build = row.getKey(); f.buildIds.putAll(ids); break; }
             }
         }
+        // Second pass: if a dump's main + sdk NSO build IDs match a profile row identically (same compiled executable
+        // and SDK, differing only in an auxiliary subsdk or container packaging), accept it as that build.
+        if (f.version < 0) {
+            for (int i = have.size() - 1; i >= 0 && f.version < 0; i--) {
+                long v = have.get(i);
+                for (Map.Entry<Long, Map<String, String>> row : builds.entrySet()) {
+                    Map<String, String> ids = idsMainAndSdk(dump, v, row.getValue());
+                    if (ids != null) { f.version = v; f.build = row.getKey(); f.buildIds.putAll(ids); break; }
+                }
+            }
+        }
         if (f.version < 0 && anyBuild) {   // Try anyway: the newest version that has its code, its main.npdm and a RomFS, with its modules' own build IDs
             Map<String, String> first = builds.isEmpty() ? Map.of() : builds.values().iterator().next();
             for (int i = have.size() - 1; i >= 0 && f.version < 0; i--) {
@@ -525,13 +536,36 @@ public final class DumpLayout {   // PEANUTS: the library previews the same snap
                 BuildCheck.Mod mod = BuildCheck.mod(dump, String.valueOf(v), m.getKey());
                 if (!mod.exists()) return null;
                 String id = BuildCheck.nsoBuildId(mod.head(0x60), mod.label);
-                if (!id.startsWith(m.getValue())) return null;
+                if (!id.startsWith(m.getValue().toLowerCase(Locale.ROOT))) return null;
                 out.put(m.getKey(), id);
             } catch (IOException e) {
                 return null;
             }
         }
         return out;
+    }
+
+    /** Matches a build row when main (and sdk if present in the row) match identically, collecting actual IDs for any auxiliary subsdks present. */
+    private static Map<String, String> idsMainAndSdk(File dump, long v, Map<String, String> row) {
+        if (row == null || !row.containsKey("main")) return null;
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Map.Entry<String, String> m : row.entrySet()) {
+            String key = m.getKey();
+            boolean required = "main".equals(key) || "sdk".equals(key);
+            try {
+                BuildCheck.Mod mod = BuildCheck.mod(dump, String.valueOf(v), key);
+                if (!mod.exists()) {
+                    if (required) return null;
+                    continue;
+                }
+                String id = BuildCheck.nsoBuildId(mod.head(0x60), mod.label);
+                if (required && !id.startsWith(m.getValue().toLowerCase(Locale.ROOT))) return null;
+                out.put(key, id);
+            } catch (IOException e) {
+                if (required) return null;
+            }
+        }
+        return out.containsKey("main") ? out : null;
     }
 
     /** The program ID of a version's main.npdm (its own, else the base's) */

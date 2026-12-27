@@ -1,0 +1,42 @@
+# Game profile of VOEZ (Switch, v851968 / 1.10).
+# Unity 5.6.3p2 IL2CPP, SDK 3, NVN. Generated from an extracted dump; awaiting on-device boot verification.
+
+# ---- Identity ----
+title_id	0100A7F002830000
+program_id	0100A7F002830000
+
+# ---- App ----
+name	VOEZ
+ipa	VOEZ.ipa
+app_category	public.app-category.music-games
+
+# ---- Versions ----
+build	v851968	1.10	main=4057085097461d4cbf107db1cf66d0fe	subsdk0=225be3a4639db98621854fdc80b6e3cb	sdk=435b58ac7339d369e5c2307efeb3cd1f
+package	v851968
+shader_versions	v851968
+baseline	3
+
+# ---- Files ----
+modules	main subsdk0 sdk
+romfs_marker	Data/globalgamemanagers
+zip_store	.assets:.dat:.png:.resource:.ress:.metallib
+
+# ---- Memory ----
+# NPDM declares 0 MB system resource and 39-bit address space (heap region).
+mem_reserve	0x100000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+address_space	39
+sys_resource	0x0
+
+# ---- Frame rate ----
+present_interval	display
+fps_limit	60
+fps_limit_max	120
+fps_limit_min	30
+fps_limit_present	1
+
+# ---- Shader split ----
+shader_groups	/Data/=data
+shader_note	VOEZ 1.10 shaders (Unity 5.6.3p2, NVN)

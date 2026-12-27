@@ -1375,14 +1375,7 @@ public final class GameSheet {
      * blocks or warns)
      */
     private LibraryScanner.VersionState chosenVersionState() {
-        if (title == null || title.supportedBuilds.isEmpty()) return LibraryScanner.VersionState.UNKNOWN;
-        long have = chosenUpdate != null ? chosenUpdate.version : LibraryScanner.baseVersion(title);
-        if (have < 0) return LibraryScanner.VersionState.UNKNOWN;
-        if (!title.supportedBuilds.containsKey(have)) {
-            if (LibraryScanner.matchesSupportedBuildId(title.launch)) return LibraryScanner.VersionState.RECOMMENDED;
-            return LibraryScanner.VersionState.UNSUPPORTED;
-        }
-        return have == title.recommendedVersion ? LibraryScanner.VersionState.RECOMMENDED : LibraryScanner.VersionState.SUPPORTED_OTHER;
+        return LibraryScanner.evaluateVersionState(title, chosenUpdate);
     }
 
     /** Visible required/supported game version banner inside the Build menu so players see what base/update version is needed before building. */
@@ -1654,11 +1647,8 @@ public final class GameSheet {
      * profile's builds. The same rule as {@link #chosenVersionState}, from the stored choices.
      */
     static boolean wouldAsk(Activity a, LibraryScanner.Title t) {
-        if (t.supportedBuilds.isEmpty()) return false;
-        LibraryScanner.Source chosen = storedUpdate(a, t);
-        long have = chosen != null ? chosen.version : LibraryScanner.baseVersion(t);
-        if (have < 0 || t.supportedBuilds.containsKey(have)) return false;   // a version not read: UNKNOWN there, so no question here
-        return !LibraryScanner.matchesSupportedBuildId(t.launch);
+        if (t == null || t.supportedBuilds.isEmpty()) return false;
+        return LibraryScanner.evaluateVersionState(t, storedUpdate(a, t)) == LibraryScanner.VersionState.UNSUPPORTED;
     }
 
     private static String versionText(long v) { return v == 0 ? "v0" : (v & 0xFFFF) == 0 ? "v" + (v >> 16) : "v" + v; }

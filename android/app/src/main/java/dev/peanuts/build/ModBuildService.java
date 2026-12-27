@@ -85,7 +85,8 @@ public final class ModBuildService extends Service {
         name = r.name == null || r.name.isEmpty() ? r.titleId : r.name;
         cancelled = false;
         try {
-            startForeground(NOTE, note(0, "Starting"), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            startForeground(NOTE, note(0, "Starting"),
+                    android.os.Build.VERSION.SDK_INT >= 34 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE : ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         } catch (RuntimeException e) {
             Log.w(TAG, "startForeground refused (modded): " + e);
             ModBuildPipeline.finish(id, false, "Android did not let the build with mods start in the background. Open the app and try again.", BuildListener.OTHER);
