@@ -91,7 +91,7 @@ public final class StatsView extends FrameLayout {
 
     // the views and colours of the current build (build)
     private boolean dark;   // the cards are dark: the light-grey menu icons and the bright group colours read on them
-    private int warnYellow, warnRed, good, text, text2, labelCol, tileBg, track, pageBg, edge, banana, accent, fpsAccent;
+    private int warnYellow, warnRed, good, text, text2, labelCol, tileBg, track, pageBg, edge, banana, accent, fpsAccent, onAccent;
     private int cFps, cGpu, cCpu, cSoc, cBat, cMem;   // each tile group's colour, one hue each, darker on the light theme (tone)
     private int cardBgCol;
     private Typeface prismFont, prismBold;
@@ -192,14 +192,12 @@ public final class StatsView extends FrameLayout {
         track = dark ? 0xFF2A303E : 0xFFD4D9E2;
         labelCol = dimLabels ? blend(text2, cardBg, 0.35f) : text2;
         accent = dev.onyx.ui.OnyxTheme.focusBase(c);
-        // Guarantee high contrast for the hero FPS number against cardBg (e.g. Monochrome accent or OLED Black)
-        float accLum = Color.luminance(accent);
-        float cardLum = Color.luminance(cardBg);
-        if (Math.abs(accLum - cardLum) < 0.24f) {
-            fpsAccent = text;
-        } else {
-            fpsAccent = accent;
+        // Guarantee high contrast for accent & hero FPS against cardBg (e.g. Light+Monochrome accent on OLED Black)
+        if (Math.abs(Color.luminance(accent) - Color.luminance(cardBg)) < 0.24f) {
+            accent = text;
         }
+        fpsAccent = accent;
+        onAccent = Color.luminance(accent) > 0.55f ? 0xFF11141A : 0xFFFFFFFF;
         banana = accent;
         cFps = accent;
         cGpu = cCpu = cSoc = cBat = cMem = accent;
@@ -248,8 +246,9 @@ public final class StatsView extends FrameLayout {
         if (!shown.contains(StatsConfig.PILLS)) { drvPill.setVisibility(View.GONE); thrPill.setVisibility(View.GONE); }
         ImageView gear = PUi.iconButton(c, R.drawable.ic_settings, "Stats settings", PUi.Kind.QUIET, v -> { Haptics.play(v, Haptics.Word.TICK); openSheet(true); });
         android.graphics.drawable.Drawable gs = Look.icon(c, "settings", Look.Ink.MENU);   // the top screen menu's solid icon (pis_settings), else the gear in its grey
-        if (gs != null && dark) gear.setImageDrawable(gs); else gear.setColorFilter(text);
-        gear.setAlpha(0.8f);
+        if (gs != null && dark) gear.setImageDrawable(gs.mutate());
+        gear.setColorFilter(monoIconInk(), android.graphics.PorterDuff.Mode.SRC_IN);
+        gear.setAlpha(0.92f);
         pauseBtn = PUi.iconButton(c, R.drawable.ic_play, "Pause the game", PUi.Kind.QUIET, v -> {
             GameControls.Host h = GameControls.host();
             if (h == null || h.paused() < 0) return;
@@ -257,7 +256,7 @@ public final class StatsView extends FrameLayout {
             h.paused(h.paused() == 0);
             pauseIcon();
         });
-        pauseBtn.setAlpha(0.8f);
+        pauseBtn.setAlpha(0.92f);
         pauseIcon();
 
         // the frame rate and its target; ON PACE beside it (on the right, or next to it in Simple)
@@ -361,17 +360,21 @@ public final class StatsView extends FrameLayout {
             if (simple) big.addView(pc, pl); else paceBox = pc;
         }
 
-        // the graph, flat on the card, and its span alone under it (no legend, no scale); a tap switches 30 s / 2 s
+        // the graph, framed cleanly in a recessed telemetry panel; a tap switches 30 s / Live
         graph = new Graph(c);
         graph.longView = !PeanutsPrefs.statsGraphLive(c);   // the sheet's GRAPH: where it opens
         LinearLayout gbox = null;
         if (shown.contains(StatsConfig.GRAPH)) {
             gbox = column(c);
-            gbox.addView(graph, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(c, 66)));
-            graphNote = PUi.text(c, "", 11, R.color.bn_text_2, 400);
+            gbox.setBackground(PUi.round(tileBg, PUi.dp(c, 8), edge, PUi.dp(c, 0.75f)));
+            int gpH = PUi.dp(c, 10), gpV = PUi.dp(c, 7);
+            gbox.setPadding(gpH, gpV, gpH, PUi.dp(c, 5));
+            gbox.addView(graph, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(c, 74)));
+            graphNote = PUi.text(c, "", 11, R.color.bn_text_2, 500);
             graphNote.setSingleLine(true);
-            graphNote.setTextColor(labelCol);
-            PUi.add(gbox, graphNote, 3, PUi.wrap());
+            graphNote.setTextColor(text2);
+            graphNote.setTypeface(prismFont);
+            PUi.add(gbox, graphNote, 4, PUi.wrap());
             gbox.setOnClickListener(v -> { Haptics.play(v, Haptics.Word.TICK); graph.toggle(); frameStats(); });
             gbox.setContentDescription("Frame-time graph. Tap to switch between Live and Last 30 s.");
         } else graphNote = new TextView(c);   // not shown: the tick writes to a view that is not on the page
@@ -1139,7 +1142,7 @@ public final class StatsView extends FrameLayout {
         boolean on = rb.isChecked();
         boolean en = rb.isEnabled();
         rb.setBackground(PUi.round(on ? accent : cardBgCol, PUi.dp(c, 8), on ? accent : edge, PUi.dp(c, 1)));
-        rb.setTextColor(on ? dev.onyx.ui.OnyxTheme.onAccent(c) : (en ? text : text2));
+        rb.setTextColor(on ? onAccent : (en ? text : text2));
         rb.setAlpha(en ? 1f : 0.45f);
     }
 
@@ -1181,7 +1184,7 @@ public final class StatsView extends FrameLayout {
         tv.setGravity(Gravity.CENTER);
         tv.setSingleLine(true);
         tv.setEllipsize(TextUtils.TruncateAt.END);
-        tv.setTextColor(primary ? dev.onyx.ui.OnyxTheme.onAccent(c) : text);
+        tv.setTextColor(primary ? onAccent : text);
         int ph = PUi.dp(c, 14), pv = PUi.dp(c, 9);
         tv.setPadding(ph, pv, ph, pv);
         tv.setBackground(PUi.round(primary ? accent : tileBg, PUi.dp(c, 8), primary ? accent : edge, PUi.dp(c, 1)));
@@ -1311,6 +1314,7 @@ public final class StatsView extends FrameLayout {
         bright.setMax(70);
         bright.setProgress(PeanutsPrefs.statsBrightness(getContext()) - 30);
         bright.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+        bright.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(track));
         bright.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
         bright.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(android.widget.SeekBar s, int p, boolean user) {
@@ -1401,7 +1405,7 @@ public final class StatsView extends FrameLayout {
         pill.setText(on ? "ON" : "OFF");
         pill.setTypeface(prismBold);
         pill.setTextSize(11.5f);
-        pill.setTextColor(on ? dev.onyx.ui.OnyxTheme.onAccent(c) : text2);
+        pill.setTextColor(on ? onAccent : text2);
         pill.setPadding(PUi.dp(c, 10), PUi.dp(c, 4), PUi.dp(c, 10), PUi.dp(c, 4));
         pill.setBackground(PUi.round(on ? accent : cardBgCol, PUi.dp(c, 12), on ? accent : edge, PUi.dp(c, 1)));
         row.addView(pill, gapLeft(c, 8));
@@ -1808,9 +1812,10 @@ public final class StatsView extends FrameLayout {
         private static final int READ = 64, HISTORY = 4096;
         private static final long BUCKET_NS = 500_000_000L, LONG_NS = 30_000_000_000L;
         private static final int BUCKETS = (int) (LONG_NS / BUCKET_NS);
-        private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), lowLine = new Paint(Paint.ANTI_ALIAS_FLAG),
-                num = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
+        private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
+                guide = new Paint(Paint.ANTI_ALIAS_FLAG), lowLine = new Paint(Paint.ANTI_ALIAS_FLAG),
+                num = new Paint(Paint.ANTI_ALIAS_FLAG), tagBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF(), tagR = new RectF();
         private final float[] ms = new float[BARS + 1];   // oldest first; one more than fits, the one sliding out on the left
         private final float[] read = new float[READ], last = new float[READ];
         private final float[] histMs = new float[HISTORY];   // the 30 s view's history: each frame's time and when it ended, oldest first
@@ -1827,19 +1832,29 @@ public final class StatsView extends FrameLayout {
 
         Graph(Context c) {
             super(c);
-            normal = PUi.col(c, R.color.bn_accent);
-            line.setColor(text2);
-            line.setAlpha(150);
+            // Crisp white bars on dark surfaces (and crisp dark charcoal on light surfaces) so frame-time bars never blend into the background
+            normal = dark ? 0xFFF4F7FC : 0xFF1D2026;
+            line.setColor(dark ? 0xFFDCE4F2 : 0xFF3A4352);
+            line.setAlpha(155);
             line.setStyle(Paint.Style.STROKE);
             line.setStrokeWidth(PUi.dp(c, 1));
-            line.setPathEffect(new DashPathEffect(new float[] {PUi.dp(c, 3), PUi.dp(c, 3)}, 0));
-            lowLine.setColor(cFps);
-            lowLine.setAlpha(190);
+            line.setPathEffect(new DashPathEffect(new float[] {PUi.dp(c, 4), PUi.dp(c, 3)}, 0));
+            guide.setColor(edge);
+            guide.setAlpha(dark ? 140 : 170);
+            guide.setStyle(Paint.Style.STROKE);
+            guide.setStrokeWidth(PUi.dp(c, 0.75f));
+            lowLine.setColor(accent);
+            lowLine.setAlpha(185);
+            lowLine.setStyle(Paint.Style.STROKE);
             lowLine.setStrokeWidth(PUi.dp(c, 1));
-            num.setTypeface(Typeface.DEFAULT);
-            num.setTextSize(PUi.dp(c, 11));
+            lowLine.setPathEffect(new DashPathEffect(new float[] {PUi.dp(c, 2), PUi.dp(c, 2.5f)}, 0));
+            num.setTypeface(prismBold);
+            num.setTextSize(PUi.dp(c, 9.5f));
             num.setTextAlign(Paint.Align.RIGHT);
-            labelW = 0;   // no scale numbers: the bars against the target line say it
+            num.setColor(dark ? 0xFFEAF0FA : 0xFF222834);
+            tagBg.setColor(tileBg);
+            tagBg.setAlpha(215);
+            labelW = 0;
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
 
@@ -1904,16 +1919,26 @@ public final class StatsView extends FrameLayout {
         }
 
         @Override protected void onDraw(Canvas c) {
-            float h = getHeight(), w = getWidth() - labelW;   // the bars' width; the scale's numbers on the right
+            float h = getHeight(), w = getWidth() - labelW;
+            if (h <= 0 || w <= 0) return;
             float t = target > 0 ? target : 33.3f, top = scale > 0 ? scale : t * 2.1f;
-            float slot = w / BARS, bw = Math.max(1f, slot * 0.7f), rad = Math.min(bw / 2, PUi.dp(getContext(), 1.2f)), fade = w * 0.42f;
+            float slot = w / BARS, bw = Math.max(1.5f, slot * 0.72f), rad = Math.min(bw / 2f, PUi.dp(getContext(), 1.5f)), fade = w * 0.36f;
             c.save();
             c.clipRect(0, 0, w, h);
-            if (low > 0) { float y = h - Math.min(h, low / top * h); c.drawLine(0, y, w, y, lowLine); }
+            // Subtle baseline and 2x target ceiling guide
+            c.drawLine(0, h - 0.5f, w, h - 0.5f, guide);
+            float ceilY = h - Math.min(h, (t * 2f) / top * h);
+            if (ceilY > PUi.dp(getContext(), 2) && ceilY < h - PUi.dp(getContext(), 4)) {
+                c.drawLine(0, ceilY, w, ceilY, guide);
+            }
+            if (low > 0) {
+                float ly = h - Math.min(h, low / top * h);
+                c.drawLine(0, ly, w, ly, lowLine);
+            }
             if (longView) {
                 long now = System.nanoTime(), first = Math.floorDiv(now, BUCKET_NS) - BUCKETS;   // the newest bucket is the one filling now
                 GameStats.worst(histMs, histEnd, hist, first, BUCKETS + 1, BUCKET_NS, worst);
-                float bucketW = w * BUCKET_NS / LONG_NS, lw = bucketW * 0.7f;
+                float bucketW = w * BUCKET_NS / LONG_NS, lw = Math.max(1.5f, bucketW * 0.72f);
                 for (int j = 0; j <= BUCKETS; j++) {
                     if (Float.isNaN(worst[j])) continue;
                     long start = (first + j) * BUCKET_NS;   // the bucket's place follows the clock: the bars slide continuously
@@ -1927,19 +1952,29 @@ public final class StatsView extends FrameLayout {
                 float right = w + slot * (1f - phase);
                 for (int i = 0; i < n; i++) drawBar(c, right - (n - i) * slot + (slot - bw) / 2, bw, rad, ms[i], t, top, h, fade);
             }
+            // Accurate dashed target frame-time line + compact right-aligned ms badge
             float ty = h - t / top * h;
             c.drawLine(0, ty, w, ty, line);
+            String tLab = String.format(Locale.ROOT, "%.1fms", t);
+            float tw = num.measureText(tLab);
+            float padX = PUi.dp(getContext(), 4), padY = PUi.dp(getContext(), 2);
+            Paint.FontMetrics fm = num.getFontMetrics();
+            float th = fm.descent - fm.ascent;
+            float topY = Math.max(PUi.dp(getContext(), 1), ty - th - padY * 2f - PUi.dp(getContext(), 1));
+            tagR.set(w - tw - padX * 2f, topY, w, topY + th + padY * 2f);
+            c.drawRoundRect(tagR, PUi.dp(getContext(), 4), PUi.dp(getContext(), 4), tagBg);
+            c.drawText(tLab, w - padX, tagR.top + padY - fm.ascent, num);
             c.restore();
         }
 
         private void drawBar(Canvas c, float x, float bw, float rad, float v, float t, float top, float h, float fade) {
             if (x + bw < 0) return;
-            float bh = Math.max(PUi.dp(getContext(), 1), Math.min(h, v / top * h));
+            float bh = Math.max(PUi.dp(getContext(), 1.5f), Math.min(h, v / top * h));
             // 30 s: each bar is the worst frame of half a second, a little over the target even when the game keeps pace; orange from 1.5 x the target
             // (a hitch you feel), red from 2.6 x, not the live view's 1.15 x and 2 x
             int lv = FrameStats.level(v, longView ? t * 1.3f : t);
             bar.setColor(lv == 0 ? normal : lv == 1 ? warnYellow : warnRed);
-            bar.setAlpha(Math.round(255 * Math.max(0.12f, Math.min(1f, x / fade))));   // the older bars fade towards the left
+            bar.setAlpha(Math.round(255 * Math.max(0.32f, Math.min(1f, x / fade))));   // older bars gently soften toward the left while staying crisp
             r.set(x, h - bh, x + bw, h);
             c.drawRoundRect(r, rad, rad, bar);
         }
