@@ -1414,7 +1414,10 @@ public final class SettingsPage {
         search = d;
         d.show();
         if (w != null) watchFocus(w);
+        dev.onyx.ui.OnyxTheme.bindControllerKeyboard(q);
         q.requestFocus();
+        dev.onyx.ui.OnyxTheme.showKeyboardNow(q);
+        q.postDelayed(() -> dev.onyx.ui.OnyxTheme.showKeyboardNow(q), 140);
     }
 
     /** The results for the words typed so far */

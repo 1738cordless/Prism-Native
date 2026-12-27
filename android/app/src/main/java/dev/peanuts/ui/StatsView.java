@@ -91,7 +91,7 @@ public final class StatsView extends FrameLayout {
 
     // the views and colours of the current build (build)
     private boolean dark;   // the cards are dark: the light-grey menu icons and the bright group colours read on them
-    private int warnYellow, warnRed, good, text, text2, labelCol, tileBg, track, pageBg, edge, banana, accent;
+    private int warnYellow, warnRed, good, text, text2, labelCol, tileBg, track, pageBg, edge, banana, accent, fpsAccent;
     private int cFps, cGpu, cCpu, cSoc, cBat, cMem;   // each tile group's colour, one hue each, darker on the light theme (tone)
     private int cardBgCol;
     private Typeface prismFont, prismBold;
@@ -192,6 +192,14 @@ public final class StatsView extends FrameLayout {
         track = dark ? 0xFF2A303E : 0xFFD4D9E2;
         labelCol = dimLabels ? blend(text2, cardBg, 0.35f) : text2;
         accent = dev.onyx.ui.OnyxTheme.focusBase(c);
+        // Guarantee high contrast for the hero FPS number against cardBg (e.g. Monochrome accent or OLED Black)
+        float accLum = Color.luminance(accent);
+        float cardLum = Color.luminance(cardBg);
+        if (Math.abs(accLum - cardLum) < 0.24f) {
+            fpsAccent = text;
+        } else {
+            fpsAccent = accent;
+        }
         banana = accent;
         cFps = accent;
         cGpu = cCpu = cSoc = cBat = cMem = accent;
@@ -257,12 +265,12 @@ public final class StatsView extends FrameLayout {
         big.setGravity(simple ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL : Gravity.BOTTOM);
         TextView fpsView = PUi.text(c, "--", side ? 70 : stacked ? 96 : 52, R.color.bn_accent, 700);
         fpsView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, side ? 70 : stacked ? 96 : 52);
-        fpsView.setTextColor(accent);
+        fpsView.setTextColor(fpsAccent);
         fpsView.setTypeface(prismBold);
         fpsView.setIncludeFontPadding(false);
         fps = new Num(fpsView, v -> String.format(Locale.ROOT, "%.0f", v), "--", 2f);
         big.addView(fpsView);
-        fpsCol = fpsView.getCurrentTextColor();
+        fpsCol = fpsAccent;
         fpsView.setOnClickListener(v -> openControl(v, CAP));
         fpsView.setOnLongClickListener(v -> { explain(v, "fps"); return true; });
         // the cap in effect (or the target and "FPS") in a pill, as the header's: it reads as a button (the frame rate cap's pop-up), with a caret while a game runs
@@ -686,7 +694,7 @@ public final class StatsView extends FrameLayout {
         float tgt = aim > 0 ? 1000f / aim : med;
         float shown = h != null && fresh ? h.frameGenShown() : Float.NaN;   // frame generation: the number is the images shown, the game's own rate under it
         fps.set(Float.isNaN(shown) ? rate : shown);
-        fps.view.setTextColor(Float.isNaN(shown) ? fpsCol : accent);
+        fps.view.setTextColor(Float.isNaN(shown) ? fpsCol : fpsAccent);
         fpsGame.setVisibility(Float.isNaN(shown) ? View.GONE : View.VISIBLE);
         if (!Float.isNaN(shown)) fpsGame.setText(String.format(Locale.ROOT, "game %.0f fps", rate));
         // the pill names the cap in effect while a game runs ("120 FPS", "Game owned": what its pop-up changes), else the target the frames are measured against

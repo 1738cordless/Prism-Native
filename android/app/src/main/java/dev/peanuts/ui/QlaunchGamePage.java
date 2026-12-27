@@ -955,6 +955,7 @@ final class QlaunchGamePage {
             android.widget.EditText et = (android.widget.EditText) v;
             ownFocus(et);
             attachNavSound(et, false);
+            dev.onyx.ui.OnyxTheme.bindControllerKeyboard(et);
             if (!(et.getBackground() instanceof RowSurface)) {
                 RowSurface surf = new RowSurface(false, false, true);
                 surfaces.add(surf);

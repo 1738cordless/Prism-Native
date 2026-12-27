@@ -52,6 +52,27 @@ final class GameSettings {
     private static final dev.peanuts.ui.OffMain UPDATE_CHECK = new dev.peanuts.ui.OffMain(
             java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "peanuts-shader-update")), new android.os.Handler(android.os.Looper.getMainLooper())::post);
 
+    public static void clearShaderUpdate(String packDir) {
+        if (packDir != null) UPDATE.remove(packDir);
+    }
+
+    public static void dismissShaderUpdate(android.content.Context c, String titleId, String packDir) {
+        if (c == null || titleId == null) return;
+        String chain = Chains.VK(titleId);
+        c.getApplicationContext().getSharedPreferences("prism_shader_dismiss", android.content.Context.MODE_PRIVATE)
+                .edit().putString(titleId, chain == null ? "" : chain).apply();
+        if (packDir != null) UPDATE.put(packDir, Boolean.FALSE);
+    }
+
+    private static boolean isShaderUpdateDismissed(android.content.Context c, String titleId) {
+        if (c == null || titleId == null) return false;
+        String chain = Chains.VK(titleId);
+        if (chain == null || chain.isEmpty()) return false;
+        String dismissed = c.getApplicationContext().getSharedPreferences("prism_shader_dismiss", android.content.Context.MODE_PRIVATE)
+                .getString(titleId, null);
+        return chain.equals(dismissed);
+    }
+
     /**
      * An optional shader update (Pack.shaderUpdateAvailable): this app version makes its games' shaders in a newer way; the game plays with the ones it has until the player
      * updates them. Shown on every tab of the game's page, under the tabs, with the button and no time promised (a game's whole shader set is made again on the phone).
@@ -62,10 +83,14 @@ final class GameSettings {
     private static void shaderUpdateCard(MainActivity a, LinearLayout content, Game g) {
         if (Profile.of(g.titleId) == null) return;
         String key = g.packDir, id = g.titleId;
+        if (isShaderUpdateDismissed(a, id)) {
+            UPDATE.put(key, Boolean.FALSE);
+            return;
+        }
         File game = new File(g.gameDir), pack = new File(g.packDir);
         Boolean shown = UPDATE.get(key);
         // shortcut: a check of another game still running starts none for this one (OffMain); its card comes with the page's next build, upgrade to a queue if that shows
-        UPDATE_CHECK.run(() -> game.exists() && Pack.shaderUpdateAvailable(pack, id), () -> !a.isFinishing(), now -> {
+        UPDATE_CHECK.run(() -> !isShaderUpdateDismissed(a, id) && game.exists() && Pack.shaderUpdateAvailable(pack, id), () -> !a.isFinishing(), now -> {
             Boolean was = UPDATE.put(key, now);
             if (now != (was != null && was)) a.gameSettingsAgainFor(id);
         }, e -> android.util.Log.w("GameSettings", "shader update check: " + e));   // no card: the game plays as it is

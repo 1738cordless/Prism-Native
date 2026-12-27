@@ -101,6 +101,7 @@ final class Install {
     /** Hands the file to the installer, which then asks the player (off the UI thread); told gets its answers */
     static void commit(Context c, File apk, String sha256, Told told) throws Problem {
         Context app = c.getApplicationContext();
+        UpdateRelaunchReceiver.markPending(app);
         receive(app, told);
         PackageInstaller pi = app.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);

@@ -77,6 +77,17 @@ public final class OnyxTheme {
                             boolean rawController = delegate instanceof dev.peanuts.controllers.ControllersActivity
                                     && ((dev.peanuts.controllers.ControllersActivity) delegate).isRawInputMode();
                             android.view.KeyEvent mapped = rawController ? raw : appKeyEvent(appCtx, raw);
+                            if (mapped.getAction() == android.view.KeyEvent.ACTION_UP) {
+                                int mk = mapped.getKeyCode();
+                                if (mk == android.view.KeyEvent.KEYCODE_BUTTON_A
+                                        || mk == android.view.KeyEvent.KEYCODE_DPAD_CENTER
+                                        || mk == android.view.KeyEvent.KEYCODE_ENTER) {
+                                    View focused = w.getCurrentFocus();
+                                    if (focused instanceof android.widget.EditText) {
+                                        showKeyboardNow((android.widget.EditText) focused);
+                                    }
+                                }
+                            }
                             Object res = method.invoke(delegate, mapped);
                             return Boolean.TRUE.equals(res) || mapped != raw;
                         }
@@ -430,6 +441,7 @@ public final class OnyxTheme {
             et.setTextColor(primary);
             et.setHintTextColor(secondary);
             et.setBackgroundTintList(ColorStateList.valueOf(accent));
+            bindControllerKeyboard(et);
         } else if (v instanceof TextView) {
             TextView tv = (TextView) v;
             int id = tv.getId();
@@ -558,6 +570,38 @@ public final class OnyxTheme {
         return new ColorStateList(
                 new int[][]{{android.R.attr.state_checked}, {}},
                 new int[]{on, off});
+    }
+
+    /** Reliably raises the Android on-screen keyboard (IME) for an EditText even when activated via controller/DPAD. */
+    @SuppressWarnings("deprecation")
+    public static void showKeyboardNow(android.widget.EditText et) {
+        if (et == null) return;
+        et.post(() -> {
+            if (!et.isAttachedToWindow()) return;
+            et.requestFocusFromTouch();
+            et.requestFocus();
+            try {
+                et.setSelection(et.getText() != null ? et.getText().length() : 0);
+            } catch (Throwable ignored) {}
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) et.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                if (!imm.showSoftInput(et, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)) {
+                    imm.showSoftInput(et, android.view.inputmethod.InputMethodManager.SHOW_FORCED);
+                }
+            }
+        });
+    }
+
+    private static final java.util.WeakHashMap<android.widget.EditText, Boolean> IME_BOUND = new java.util.WeakHashMap<>();
+
+    /** Ensures clicking or pressing controller Confirm on an EditText always raises the on-screen keyboard. */
+    public static void bindControllerKeyboard(android.widget.EditText et) {
+        if (et == null) return;
+        if (Boolean.TRUE.equals(IME_BOUND.get(et))) return;
+        IME_BOUND.put(et, Boolean.TRUE);
+        et.setShowSoftInputOnFocus(true);
+        et.setOnClickListener(v -> showKeyboardNow(et));
     }
 
     public static ColorStateList switchTrackTint(Context c) {

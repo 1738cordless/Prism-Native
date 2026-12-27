@@ -1005,9 +1005,19 @@ public final class MainActivity extends Activity {
     // PEANUTS: the card's Update shaders opens this fork's build sheet, as the Build again row does (upstream: Ondevice.prepare(this, new File(g.gameDir), true)): a build
     // from the sheet keeps the pack's note, its companion and its builds with mods in step (dev.peanuts.build.Prepare), which upstream's own Prepare card does not know
     void updateShaders(Game g) {
-        Runnable sheet = () -> { if (isFinishing() || isDestroyed()) return; page(false); dev.peanuts.ui.GameSheet.open(this, g.titleId); };
-        if (dev.peanuts.build.ShaderUpgradeUi.before(this, g.titleId, new File(g.packDir), shaderInputs(g.titleId), false, sheet)) return;   // PEANUTS: an in-place upgrade first (seconds); the sheet then shows what is left
-        sheet.run();
+        Runnable afterUpgrade = () -> {
+            if (isFinishing() || isDestroyed()) return;
+            GameSettings.clearShaderUpdate(g.packDir);
+            if (!Pack.shaderUpdateAvailable(new File(g.packDir), g.titleId)) {
+                // In-place shader upgrade succeeded — refresh page so the optional notice clears immediately
+                gameSettingsAgainFor(g.titleId);
+                return;
+            }
+            page(false);
+            dev.peanuts.ui.GameSheet.open(this, g.titleId);
+        };
+        if (dev.peanuts.build.ShaderUpgradeUi.before(this, g.titleId, new File(g.packDir), shaderInputs(g.titleId), false, afterUpgrade)) return;   // PEANUTS: an in-place upgrade first (seconds); the sheet then shows what is left
+        afterUpgrade.run();
     }
 
     /** A game's page (a tap or long press on its tile; GameSettings): its settings, saves and storage under tabs, Play in its header */

@@ -92,6 +92,7 @@ final class HomeDock extends FrameLayout {
         edit.setHintTextColor(PUi.col(c, R.color.bn_text_2));
         edit.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         edit.setPadding(PUi.dp(c, 12), 0, PUi.dp(c, 8), 0);
+        dev.onyx.ui.OnyxTheme.bindControllerKeyboard(edit);
         LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(0, PUi.dp(c, 52), 1);
         field.addView(edit, ep);
         ImageView x = new ImageView(c);   // the x: empties the field, and closes it when it is empty

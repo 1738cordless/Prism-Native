@@ -172,11 +172,11 @@ final class Prism3DView extends View {
         glowPaint.setShader(new RadialGradient(w * 0.5f, h * 0.51f, glowR, glowCol, 0x00000000, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, glowPaint);
 
-        // Smooth weighted turntable rotation + gentle vertical float + subtle X/Z tilt
-        float angleY = baseAngleY + (animating ? t * 0.62f : 0f);
-        float angleX = 0.20f + (animating ? (float) Math.sin(t * 0.78f) * 0.11f : 0f);
-        float angleZ = animating ? (float) Math.sin(t * 0.52f) * 0.045f : 0f;
-        float bobY   = animating ? (float) Math.sin(t * 1.25f) * Math.min(w, h) * 0.015f : 0f;
+        // Ultra-clean, rock-steady pure Y-axis turntable rotation at a fixed subtle 10° pitch (no dizzying sway or bobbing)
+        float angleY = baseAngleY + (animating ? t * 0.56f : 0f);
+        float angleX = 0.17f;
+        float angleZ = 0f;
+        float bobY   = 0f;
 
         float cy = (float) Math.cos(angleY), sy = (float) Math.sin(angleY);
         float cx = (float) Math.cos(angleX), sx = (float) Math.sin(angleX);

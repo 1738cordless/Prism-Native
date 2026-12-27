@@ -200,7 +200,21 @@ final class BottomShowcaseView extends FrameLayout {
 
         boolean hasLogo = memLogo != null && !memLogo.isRecycled();
         currentHasLogo = hasLogo;
-        crossfadeMarquee(hasLogo ? memLogo : null, h.name, darkOverArt, anim);
+        if (hasLogo) {
+            crossfadeMarquee(memLogo, h.name, darkOverArt, anim);
+        } else {
+            // If a logo PNG is already cached on disk, avoid flashing fallback title words while it decodes (~10 ms)
+            File diskLogo = LaunchArt.logoFile(getContext(), tid);
+            boolean hasDiskLogo = diskLogo != null && diskLogo.isFile() && diskLogo.length() > 0;
+            if (hasDiskLogo) {
+                MarqueeSlot curSlot = marqueeSlots[activeMarqueeSlot];
+                curSlot.root.animate().cancel();
+                curSlot.root.setAlpha(0f);
+                curSlot.root.setVisibility(View.GONE);
+            } else {
+                crossfadeMarquee(null, h.name, darkOverArt, anim);
+            }
+        }
 
         if (immediateRank < ART_HERO || !hasLogo) {
             loadAsyncFor(h, gen, true);

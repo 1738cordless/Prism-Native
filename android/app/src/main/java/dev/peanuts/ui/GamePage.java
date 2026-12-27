@@ -769,9 +769,21 @@ public final class GamePage {
         show(e);
     }
 
-    /** The shader update's words in the app's sheet: Update shaders (the card's own button, so upstream's action) or Later */
+    /** The shader update's words in the app's sheet: Update shaders (the card's own button, so upstream's action), Dismiss, or Later */
     private static void shaderSheet(Activity a, CharSequence words, View update) {
-        android.app.AlertDialog.Builder b = PUi.sheet(a, "Shader update available", PUi.body(a, words == null ? "" : words)).setNegativeButton("Later", null);
+        android.app.AlertDialog.Builder b = PUi.sheet(a, "Shader update available", PUi.body(a, words == null ? "" : words))
+                .setNegativeButton("Later", null);
+        Facts cur = facts;
+        if (cur != null && cur.titleId != null) {
+            b.setNeutralButton("Dismiss", (d, w) -> {
+                try {
+                    Class<?> gs = Class.forName("dev.nxnative.android.GameSettings");
+                    gs.getMethod("dismissShaderUpdate", android.content.Context.class, String.class, String.class)
+                            .invoke(null, a, cur.titleId, cur.packDir);
+                } catch (Throwable ignored) {}
+                if (cur.again != null) cur.again.run();
+            });
+        }
         if (update != null) b.setPositiveButton("Update shaders", (d, w) -> update.performClick());
         android.app.AlertDialog d = b.create();
         Feel.dialog(d);
