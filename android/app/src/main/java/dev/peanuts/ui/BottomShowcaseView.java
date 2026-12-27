@@ -3,8 +3,10 @@ package dev.peanuts.ui;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,7 +19,6 @@ import android.view.ViewGroup;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.io.File;
@@ -26,17 +27,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import dev.onyx.ui.CatalogArt;
-import dev.onyx.ui.DualScreenBadge;
 
 /**
- * Full-bleed dual-screen Home Game Hover Showcase for the second display:
- * - Renders the hovered game's scraped wide background artwork (LaunchArt textless hero / CatalogArt banner,
- *   with blurred cover or sleek theme gradient fallback until ready), matrix CENTER_CROP-ped to the second
- *   screen's exact aspect ratio with zero distortion or letterboxing.
- * - Positions the game's transparent marquee logo (from LaunchArt, with a crisp M PLUS 2 typographic fallback)
- *   cleanly over the cropped artwork with a balanced cinematic scrim that looks premium in both Light and Dark themes.
- * - Dual-layer crossfade for backgrounds + dual-layer fade/slide/scale for marquee logos when switching titles,
- *   cancelling stale animations and stale async image loads cleanly on rapid D-pad scrolling.
+ * Pure full-bleed dual-screen Home Game Hover Showcase for the second display:
+ * - Renders ONLY the hovered game's scraped wide background artwork (LaunchArt textless HD fanart/hero
+ *   or CatalogArt banner, with soft cover-art / adaptive palette fallback until ready) plus its centered
+ *   marquee logo (transparent PNG with M PLUS 2 fallback) — zero bottom bar or clutter.
+ * - Custom Canvas {@link CroppedArtView} draws directly from an aspect-matched source rect to the exact
+ *   full view bounds {@code (0, 0, vw, vh)} so secondary-display DPI differences can never leave an
+ *   unclipped strip along the right or bottom edge.
+ * - Dual-layer background crossfade + dual-layer marquee slide/scale/fade when switching titles,
+ *   cancelling stale animations and async loads cleanly on rapid D-pad scrolling.
  */
 final class BottomShowcaseView extends FrameLayout {
     private static final PathInterpolator SWITCH_EASE = new PathInterpolator(0.12f, 0.88f, 0.22f, 1.0f);
@@ -58,7 +59,7 @@ final class BottomShowcaseView extends FrameLayout {
             return Math.max(1, value.getByteCount() / 1024);
         }
     };
-    private static final LruCache<String, Bitmap> LOGO_CACHE = new LruCache<String, Bitmap>(4 * 1024) {
+    private static final LruCache<String, Bitmap> LOGO_CACHE = new LruCache<String, Bitmap>(6 * 1024) {
         @Override protected int sizeOf(String key, Bitmap value) {
             return Math.max(1, value.getByteCount() / 1024);
         }
@@ -75,19 +76,11 @@ final class BottomShowcaseView extends FrameLayout {
     private final View fallbackGradient;
     private final CroppedArtView bgBack;
     private final CroppedArtView bgFront;
-    private final View scrimTop;
-    private final View scrimBottom;
+    private final View scrimVignette;
     private final View logoHalo;
 
     private final MarqueeSlot[] marqueeSlots = new MarqueeSlot[2];
     private int activeMarqueeSlot = 0;
-
-    private final LinearLayout bottomBar;
-    private final View bottomRule;
-    private final View statusAccentBar;
-    private final TextView statusText;
-    private final TextView sw2Badge;
-    private final LinearLayout promptBox;
 
     private BottomScreen.Hover current;
     private volatile int activeGen = 0;
@@ -100,8 +93,8 @@ final class BottomShowcaseView extends FrameLayout {
         super(c);
         this.pal = pal;
         DisplayMetrics dm = c.getResources().getDisplayMetrics();
-        this.targetW = Math.max(320, Math.min(1280, dm.widthPixels));
-        this.targetH = Math.max(240, Math.min(1280, dm.heightPixels));
+        this.targetW = Math.max(320, Math.min(1600, dm.widthPixels));
+        this.targetH = Math.max(240, Math.min(1600, dm.heightPixels));
         setClipChildren(true);
         setClipToPadding(true);
         setBackgroundColor(pal.bg);
@@ -111,7 +104,7 @@ final class BottomShowcaseView extends FrameLayout {
         applyThemeFallbackGradient(null);
         addView(fallbackGradient, fill());
 
-        // 2. Dual-layer matrix-cropped background artwork (exact second-screen aspect ratio, zero distortion)
+        // 2. Dual-layer full-bleed center-cropped background artwork (exact second-screen bounds, zero gaps)
         bgBack = new CroppedArtView(c);
         bgBack.setAlpha(0f);
         addView(bgBack, fill());
@@ -120,40 +113,33 @@ final class BottomShowcaseView extends FrameLayout {
         bgFront.setAlpha(0f);
         addView(bgFront, fill());
 
-        // 3. Balanced top & bottom cinematic scrims for Light and Dark theme readability over any art
-        scrimTop = new View(c);
-        scrimTop.setBackground(new GradientDrawable(
+        // 3. Subtle balanced top/bottom vignette (keeps full-bleed artwork rich without a heavy bottom bar)
+        scrimVignette = new View(c);
+        scrimVignette.setBackground(new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x480A0C10, 0x160A0C10, 0x000A0C10}));
-        scrimTop.setAlpha(0f);
-        addView(scrimTop, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(PUi.dp(c, 64), targetH / 4), Gravity.TOP));
+                new int[]{0x40080A0E, 0x10080A0E, 0x14080A0E, 0x52080A0E}));
+        scrimVignette.setAlpha(0f);
+        addView(scrimVignette, fill());
 
-        scrimBottom = new View(c);
-        scrimBottom.setBackground(new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x00080A0E, 0x42080A0E, 0xA8080A0E, 0xDE080A0E}));
-        scrimBottom.setAlpha(0f);
-        addView(scrimBottom, fill());
-
-        // Soft radial center cushion behind marquee logos so dark/light logos both stay crisp over busy art
+        // Soft radial center cushion behind marquee logos so bright & dark transparent logos stay crisp
         logoHalo = new View(c);
         GradientDrawable halo = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x58080A0E, 0x00080A0E});
+                new int[]{0x64080A0E, 0x24080A0E, 0x00080A0E});
         halo.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         halo.setGradientCenter(0.5f, 0.5f);
-        halo.setGradientRadius(Math.max(PUi.dp(c, 160), Math.min(targetW, targetH) * 0.52f));
+        halo.setGradientRadius(Math.max(PUi.dp(c, 180), Math.min(targetW, targetH) * 0.56f));
         logoHalo.setBackground(halo);
         logoHalo.setAlpha(0f);
         addView(logoHalo, fill());
 
-        // 4. Dual-layer Marquee Logo / M PLUS 2 Fallback Title stage
+        // 4. Centered dual-layer Marquee Logo / M PLUS 2 Fallback Title stage (full-screen balanced margins)
         FrameLayout marqueeStage = new FrameLayout(c);
         marqueeStage.setClipChildren(false);
         marqueeStage.setClipToPadding(false);
-        int sidePad = PUi.dp(c, 28);
-        int botPad = PUi.dp(c, 66);
-        marqueeStage.setPadding(sidePad, PUi.dp(c, 24), sidePad, botPad);
+        int sidePad = Math.max(PUi.dp(c, 28), Math.round(targetW * 0.08f));
+        int vertPad = Math.max(PUi.dp(c, 24), Math.round(targetH * 0.08f));
+        marqueeStage.setPadding(sidePad, vertPad, sidePad, vertPad);
         for (int i = 0; i < 2; i++) {
             marqueeSlots[i] = new MarqueeSlot(c, pal, targetW, targetH);
             marqueeSlots[i].root.setAlpha(0f);
@@ -162,46 +148,6 @@ final class BottomShowcaseView extends FrameLayout {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         }
         addView(marqueeStage, fill());
-
-        // 5. Crisp Switch Native bottom bar (hairline + status + Switch 2 tag + touchable monochrome prompts)
-        bottomBar = new LinearLayout(c);
-        bottomBar.setOrientation(LinearLayout.VERTICAL);
-        int edgePx = Math.max(PUi.dp(c, 16), Math.round(targetW * 0.032f));
-        bottomBar.setPadding(edgePx, 0, edgePx, PUi.dp(c, 10));
-
-        bottomRule = new View(c);
-        bottomRule.setBackgroundColor(pal.strongRule);
-        int ruleH = Math.max(2, Math.round(dm.density * 0.85f));
-        bottomBar.addView(bottomRule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ruleH));
-
-        LinearLayout barRow = PUi.row(c);
-        barRow.setGravity(Gravity.CENTER_VERTICAL);
-        barRow.setPadding(PUi.dp(c, 4), PUi.dp(c, 9), PUi.dp(c, 4), PUi.dp(c, 2));
-
-        statusAccentBar = pal.accentBar(c, 16);
-        LinearLayout.LayoutParams abLp = (LinearLayout.LayoutParams) statusAccentBar.getLayoutParams();
-        abLp.setMarginEnd(PUi.dp(c, 8));
-        barRow.addView(statusAccentBar, abLp);
-
-        statusText = pal.text(c, "", 13.5f, pal.ink, false);
-        statusText.setSingleLine(true);
-        statusText.setEllipsize(TextUtils.TruncateAt.END);
-        barRow.addView(statusText, PUi.wrap());
-
-        sw2Badge = DualScreenBadge.s2TileTag(c);
-        sw2Badge.setVisibility(View.GONE);
-        LinearLayout.LayoutParams s2lp = PUi.wrap();
-        s2lp.setMarginStart(PUi.dp(c, 8));
-        barRow.addView(sw2Badge, s2lp);
-
-        barRow.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
-
-        promptBox = PUi.row(c);
-        promptBox.setGravity(Gravity.CENTER_VERTICAL);
-        barRow.addView(promptBox, PUi.wrap());
-
-        bottomBar.addView(barRow, PUi.fill());
-        addView(bottomBar, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
     }
 
     /** Shows or transitions smoothly to the newly hovered game title. */
@@ -209,13 +155,10 @@ final class BottomShowcaseView extends FrameLayout {
         if (h == null || h.titleId == null || h.titleId.isEmpty()) return;
         boolean sameTitle = current != null && h.titleId.equalsIgnoreCase(current.titleId);
         current = h;
-        bindBottomMeta(h);
         if (sameTitle) {
             boolean wasStopped = stopped;
             stopped = false;
             if (wasStopped) settleLayers();
-            // Same game (e.g. build percent updated, or returned after leaving showcase):
-            // keep visible art without flicker and resume any missing/cancelled hero or marquee fetch.
             if (wasStopped || currentArtRank < ART_HERO || !currentHasLogo) {
                 loadAsyncFor(h, ++activeGen, true);
             }
@@ -233,7 +176,7 @@ final class BottomShowcaseView extends FrameLayout {
         Bitmap memHero = BG_CACHE.get(bgKey(tid, ART_HERO));
         Bitmap memBanner = memHero == null ? BG_CACHE.get(bgKey(tid, ART_CATALOG_BANNER)) : null;
         Bitmap memBlur = (memHero == null && memBanner == null) ? BG_CACHE.get(bgKey(tid, ART_BLUR_COVER)) : null;
-        Bitmap memLogo = LOGO_CACHE.get(tid);
+        Bitmap memLogo = LOGO_CACHE.get(logoKey(tid));
 
         Bitmap immediateBg = memHero != null ? memHero : memBanner != null ? memBanner : memBlur;
         int immediateRank = memHero != null ? ART_HERO : memBanner != null ? ART_CATALOG_BANNER : memBlur != null ? ART_BLUR_COVER : ART_NONE;
@@ -242,8 +185,7 @@ final class BottomShowcaseView extends FrameLayout {
             currentArtRank = immediateRank;
             crossfadeBackground(immediateBg, true, anim);
         } else {
-            // Prepare tailored fallback gradient underneath, but keep any previous artwork visible
-            // during the <10 ms local disk decode so scrolling to a cached game never dips/flashes.
+            // Prepare tailored fallback gradient underneath, keeping previous art visible during <10 ms local decode
             applyThemeFallbackGradient(h.icon);
             if (!darkOverArt) {
                 crossfadeBackground(null, false, anim);
@@ -260,13 +202,11 @@ final class BottomShowcaseView extends FrameLayout {
         }
     }
 
-    /** Updates build progress percentage in place if this game is currently showcased. */
+    /** Kept for caller compatibility; showcase intentionally shows only full-bleed art and marquee. */
     void updateBuildProgress(String titleId, int percent) {
         if (current == null || titleId == null || !titleId.equalsIgnoreCase(current.titleId)) return;
         current.building = true;
         current.buildPercent = percent;
-        current.statusTag = percent > 0 ? "Building \u00B7 " + percent + "%" : "Building\u2026";
-        bindBottomMeta(current);
     }
 
     /** Cancels all in-flight animations, settles visual layers cleanly, and invalidates pending async callbacks. */
@@ -275,8 +215,7 @@ final class BottomShowcaseView extends FrameLayout {
         activeGen++;
         bgFront.animate().cancel();
         bgBack.animate().cancel();
-        scrimTop.animate().cancel();
-        scrimBottom.animate().cancel();
+        scrimVignette.animate().cancel();
         logoHalo.animate().cancel();
         for (MarqueeSlot s : marqueeSlots) {
             s.root.animate().cancel();
@@ -294,8 +233,7 @@ final class BottomShowcaseView extends FrameLayout {
         bgFront.setScaleY(1f);
         bgBack.setAlpha(0f);
         bgBack.setBitmap(null);
-        scrimTop.setAlpha(artAlpha);
-        scrimBottom.setAlpha(artAlpha);
+        scrimVignette.setAlpha(artAlpha);
         logoHalo.setAlpha(artAlpha);
 
         MarqueeSlot in = marqueeSlots[activeMarqueeSlot];
@@ -334,7 +272,11 @@ final class BottomShowcaseView extends FrameLayout {
     }
 
     private String bgKey(String tid, int rank) {
-        return tid + "|" + rank + "|" + targetW + "x" + targetH;
+        return "v4|" + tid + "|" + rank + "|" + targetW + "x" + targetH;
+    }
+
+    private static String logoKey(String tid) {
+        return "v4|" + tid;
     }
 
     private void loadAsyncFor(BottomScreen.Hover h, int gen, boolean allowNetwork) {
@@ -385,9 +327,9 @@ final class BottomShowcaseView extends FrameLayout {
 
             Bitmap diskLogo = null;
             if (hasLogoFile) {
-                diskLogo = decodeForDisplay(logoFile, Math.min(800, targetW), Math.min(360, targetH));
+                diskLogo = decodeForDisplay(logoFile, Math.min(1024, targetW), Math.min(480, targetH));
                 if (diskLogo != null) {
-                    LOGO_CACHE.put(tid, diskLogo);
+                    LOGO_CACHE.put(logoKey(tid), diskLogo);
                 }
             }
 
@@ -402,7 +344,6 @@ final class BottomShowcaseView extends FrameLayout {
                         crossfadeBackground(readyBg, true, Motion.on() && isShown());
                         updateMarqueeInk(darkOverArt);
                     } else if (readyBg == null && currentArtRank == ART_NONE && darkOverArt) {
-                        // No local artwork exists yet: fade cleanly from prior game's art to the fallback gradient
                         crossfadeBackground(null, false, Motion.on() && isShown());
                         updateMarqueeInk(false);
                     }
@@ -415,7 +356,7 @@ final class BottomShowcaseView extends FrameLayout {
 
             if (!allowNetwork || gen != activeGen) return;
 
-            // 2. Kick off async CatalogArt wide banner fetch if missing
+            // 2. Kick off async CatalogArt wide banner fetch if missing (fast fallback while HD textless fanart scrapes)
             if (!hasHeroFile && !hasBannerFile) {
                 CatalogArt.prefetchBanner(app, tid, () -> {
                     if (gen != activeGen || !isAttachedToWindow()) return;
@@ -438,15 +379,17 @@ final class BottomShowcaseView extends FrameLayout {
                 });
             }
 
-            // 3. Kick off async LaunchArt scrape for textless HD hero wallpaper & transparent marquee logo
+            // 3. Kick off async LaunchArt multi-source scrape for HD textless background & trimmed transparent marquee
             if (!hasHeroFile || !hasLogoFile) {
                 LaunchArt.fetch(app, tid, gameName, (fetchedHero, fetchedLogo) -> {
                     if (gen != activeGen) return;
                     if (fetchedHero != null && !fetchedHero.isRecycled()) {
+                        fetchedHero.setDensity(Bitmap.DENSITY_NONE);
                         BG_CACHE.put(bgKey(tid, ART_HERO), fetchedHero);
                     }
                     if (fetchedLogo != null && !fetchedLogo.isRecycled()) {
-                        LOGO_CACHE.put(tid, fetchedLogo);
+                        fetchedLogo.setDensity(Bitmap.DENSITY_NONE);
+                        LOGO_CACHE.put(logoKey(tid), fetchedLogo);
                     }
                     UI.post(() -> {
                         if (gen != activeGen || !isAttachedToWindow()) return;
@@ -465,25 +408,21 @@ final class BottomShowcaseView extends FrameLayout {
         });
     }
 
-    /** Dual-layer background crossfade with gentle scale settle (cancels stale animators cleanly). */
+    /** Dual-layer background crossfade with gentle center-pivoted scale settle (cancels stale animators cleanly). */
     private void crossfadeBackground(Bitmap next, boolean hasArt, boolean animate) {
         bgFront.animate().cancel();
         bgBack.animate().cancel();
-        scrimTop.animate().cancel();
-        scrimBottom.animate().cancel();
+        scrimVignette.animate().cancel();
         logoHalo.animate().cancel();
 
         darkOverArt = hasArt;
-        updateBottomBarTone(hasArt);
 
         float targetScrim = hasArt ? 1f : 0f;
         if (animate) {
-            scrimTop.animate().alpha(targetScrim).setDuration(BG_FADE_MS).setInterpolator(SWITCH_EASE).start();
-            scrimBottom.animate().alpha(targetScrim).setDuration(BG_FADE_MS).setInterpolator(SWITCH_EASE).start();
+            scrimVignette.animate().alpha(targetScrim).setDuration(BG_FADE_MS).setInterpolator(SWITCH_EASE).start();
             logoHalo.animate().alpha(targetScrim).setDuration(BG_FADE_MS).setInterpolator(SWITCH_EASE).start();
         } else {
-            scrimTop.setAlpha(targetScrim);
-            scrimBottom.setAlpha(targetScrim);
+            scrimVignette.setAlpha(targetScrim);
             logoHalo.setAlpha(targetScrim);
         }
 
@@ -618,47 +557,6 @@ final class BottomShowcaseView extends FrameLayout {
         marqueeSlots[activeMarqueeSlot].applyTitleInk(overArt, pal);
     }
 
-    private void bindBottomMeta(BottomScreen.Hover h) {
-        String label;
-        if (h.building) {
-            label = h.buildPercent > 0 ? "Building \u00B7 " + h.buildPercent + "%" : "Building\u2026";
-        } else if (h.ready) {
-            label = "Ready to Play";
-        } else if (!h.supported) {
-            label = h.statusTag != null && !h.statusTag.isEmpty() ? h.statusTag : "Not supported yet";
-        } else {
-            label = h.statusTag != null && !h.statusTag.isEmpty() ? h.statusTag : "Build needed";
-        }
-        statusText.setText(label);
-        sw2Badge.setVisibility(DualScreenBadge.isSwitch2(h.titleId) ? View.VISIBLE : View.GONE);
-        rebuildPrompts(h);
-    }
-
-    private void updateBottomBarTone(boolean overArt) {
-        int fg = overArt ? 0xFFFFFFFF : pal.ink;
-        int ruleCol = overArt ? 0x55FFFFFF : pal.strongRule;
-        bottomRule.setBackgroundColor(ruleCol);
-        statusText.setTextColor(fg);
-        if (current != null) rebuildPrompts(current);
-    }
-
-    private void rebuildPrompts(BottomScreen.Hover h) {
-        Context c = getContext();
-        promptBox.removeAllViews();
-        int fg = darkOverArt ? 0xFFFFFFFF : pal.ink;
-        int cut = darkOverArt ? 0xFF14161A : pal.bg;
-        if (h.onOptions != null) {
-            promptBox.addView(pal.keyPrompt(c, "+", "Options", fg, cut, h.onOptions), PUi.wrap());
-        }
-        if (h.onStart != null) {
-            String act = (h.actionLabel != null && !h.actionLabel.isEmpty()) ? h.actionLabel : "Start";
-            LinearLayout start = pal.keyPrompt(c, "A", act, fg, cut, h.onStart);
-            LinearLayout.LayoutParams lp = PUi.wrap();
-            if (promptBox.getChildCount() > 0) lp.setMarginStart(PUi.dp(c, 12));
-            promptBox.addView(start, lp);
-        }
-    }
-
     private void applyThemeFallbackGradient(Bitmap cover) {
         if (cover != null && !cover.isRecycled()) {
             int[] cols = extractPalette(cover, pal.dark);
@@ -701,7 +599,7 @@ final class BottomShowcaseView extends FrameLayout {
         }
     }
 
-    /** Fast 3-pass separable box blur on a 48x48 downscale (<2 ms) for soft cover art fallback while wide banner loads. */
+    /** Fast 3-pass separable box blur on a 48x48 downscale (<2 ms) for soft cover art fallback while wide art loads. */
     private static Bitmap makeSoftCoverBackdrop(Bitmap src) {
         try {
             final int w = 48, h = 48, rad = 4;
@@ -737,6 +635,7 @@ final class BottomShowcaseView extends FrameLayout {
                 }
             }
             Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            out.setDensity(Bitmap.DENSITY_NONE);
             out.setPixels(pix, 0, w, 0, 0, w, h);
             return out;
         } catch (Throwable ignored) {
@@ -744,7 +643,7 @@ final class BottomShowcaseView extends FrameLayout {
         }
     }
 
-    /** Sampled decode sized specifically for the second screen's exact dimensions (zero OOM). */
+    /** Sampled decode sized specifically for the second screen's exact dimensions with zero DPI scaling distortion. */
     private static Bitmap decodeForDisplay(File f, int maxW, int maxH) {
         try {
             BitmapFactory.Options o = new BitmapFactory.Options();
@@ -756,8 +655,11 @@ final class BottomShowcaseView extends FrameLayout {
                 s *= 2;
             }
             o.inSampleSize = s;
+            o.inScaled = false;
             o.inJustDecodeBounds = false;
-            return BitmapFactory.decodeFile(f.getPath(), o);
+            Bitmap bm = BitmapFactory.decodeFile(f.getPath(), o);
+            if (bm != null) bm.setDensity(Bitmap.DENSITY_NONE);
+            return bm;
         } catch (Throwable ignored) {
             return null;
         }
@@ -768,16 +670,17 @@ final class BottomShowcaseView extends FrameLayout {
     }
 
     /**
-     * Exact aspect-ratio matrix CENTER_CROP view for the second screen: fills edge-to-edge with zero distortion
-     * or letterboxing, recomputing its matrix cleanly whenever the view size or bitmap changes.
+     * Exact pixel-flush full-bleed center-crop view drawn directly on Canvas (bypassing ImageView/BitmapDrawable
+     * secondary-display density scaling). Always fills {@code (0, 0, vw, vh)} edge-to-edge with zero right/bottom gap.
      */
-    private static final class CroppedArtView extends ImageView {
-        private final Matrix matrix = new Matrix();
+    private static final class CroppedArtView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+        private final Rect src = new Rect();
+        private final Rect dst = new Rect();
         private Bitmap bmp;
 
         CroppedArtView(Context c) {
             super(c);
-            setScaleType(ScaleType.MATRIX);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
 
@@ -785,27 +688,47 @@ final class BottomShowcaseView extends FrameLayout {
 
         void setBitmap(Bitmap b) {
             bmp = b;
-            setImageBitmap(b);
-            updateCropMatrix(getWidth(), getHeight());
+            updateRects(getWidth(), getHeight());
+            invalidate();
         }
 
         @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
             super.onSizeChanged(w, h, oldw, oldh);
-            updateCropMatrix(w, h);
+            setPivotX(w * 0.5f);
+            setPivotY(h * 0.5f);
+            updateRects(w, h);
         }
 
-        private void updateCropMatrix(int vw, int vh) {
-            if (bmp == null || bmp.isRecycled() || vw <= 0 || vh <= 0) return;
+        private void updateRects(int vw, int vh) {
+            dst.set(0, 0, vw, vh);
+            if (bmp == null || bmp.isRecycled() || vw <= 0 || vh <= 0) {
+                src.setEmpty();
+                return;
+            }
             int bw = bmp.getWidth();
             int bh = bmp.getHeight();
-            if (bw <= 0 || bh <= 0) return;
-            float scale = Math.max(vw / (float) bw, vh / (float) bh);
-            float dx = (vw - bw * scale) * 0.5f;
-            float dy = (vh - bh * scale) * 0.5f;
-            matrix.reset();
-            matrix.setScale(scale, scale);
-            matrix.postTranslate(dx, dy);
-            setImageMatrix(matrix);
+            if (bw <= 0 || bh <= 0) {
+                src.setEmpty();
+                return;
+            }
+            float viewAspect = vw / (float) vh;
+            float bmpAspect = bw / (float) bh;
+            if (bmpAspect > viewAspect) {
+                // Source is wider than second screen: crop left & right symmetrically, keep full height
+                int cropW = Math.max(1, Math.min(bw, Math.round(bh * viewAspect)));
+                int left = (bw - cropW) / 2;
+                src.set(left, 0, left + cropW, bh);
+            } else {
+                // Source is taller than second screen: crop top & bottom symmetrically, keep full width
+                int cropH = Math.max(1, Math.min(bh, Math.round(bw / viewAspect)));
+                int top = (bh - cropH) / 2;
+                src.set(0, top, bw, top + cropH);
+            }
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (bmp == null || bmp.isRecycled() || src.isEmpty() || dst.isEmpty()) return;
+            canvas.drawBitmap(bmp, src, dst, paint);
         }
     }
 
@@ -820,8 +743,8 @@ final class BottomShowcaseView extends FrameLayout {
             root.setClipChildren(false);
             root.setClipToPadding(false);
 
-            int maxLogoW = Math.max(PUi.dp(c, 220), Math.round(targetW * 0.72f));
-            int maxLogoH = Math.max(PUi.dp(c, 96), Math.round(targetH * 0.36f));
+            int maxLogoW = Math.max(PUi.dp(c, 220), Math.round(targetW * 0.76f));
+            int maxLogoH = Math.max(PUi.dp(c, 110), Math.round(targetH * 0.44f));
             logoView = new ImageView(c);
             logoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
             logoView.setAdjustViewBounds(true);
@@ -830,7 +753,7 @@ final class BottomShowcaseView extends FrameLayout {
             logoView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             root.addView(logoView, new LayoutParams(maxLogoW, maxLogoH, Gravity.CENTER));
 
-            float sp = targetH >= 720 ? 30f : targetH >= 520 ? 26f : 22f;
+            float sp = targetH >= 720 ? 32f : targetH >= 520 ? 27f : 23f;
             titleView = pal.text(c, "", sp, 0xFFFFFFFF, true);
             titleView.setGravity(Gravity.CENTER);
             titleView.setMaxLines(2);

@@ -16,44 +16,69 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * Automatic per-game textless HD Wallpaper (hero) + Transparent Logo (marquee) scraper and local disk cache
- * for Smooth Experience's launch splash ({@link StartCover}).
+ * Multi-source automatic HD textless Background (hero/fanart) + Trimmed Transparent Logo (marquee) scraper
+ * and local disk cache for Prism Native's Dual-Screen Home Showcase ({@link BottomShowcaseView}) and launch
+ * splash ({@link StartCover}).
  *
- * Works for every present and future Switch title with zero API keys:
- * - Hero wallpaper (strictly textless / logo-free):
+ * Works for Switch 1, Switch 2, first-party Nintendo exclusives, and multiplatform/indie titles with zero API keys:
+ * - Background wallpaper (clean landscape HD, strictly logo-free where available):
  *     1. Player's custom banner ({@link GamePictures#banner}) if set
- *     2. Steam Store CDN library_hero.jpg (textless key art)
- *     3. Steam Store appdetails HD gameplay screenshot (clean 16:9 widescreen, no title/logo)
- *     (Never uses Nintendo H2x1 or Steam header.jpg since those have game logos baked in; StartCover renders
- *      a lush diffused atmospheric color-field backdrop from the game's palette when no textless hero exists.)
- * - Transparent logo / marquee:
- *     1. Steam Store CDN transparent logo.png (searches full + edition-stripped title variants)
- *     2. English Wikipedia article images (finds the game's official logo directly from its Wikipedia page)
- *     3. Wikimedia Commons / Wikipedia file search across title variants
- *     Every downloaded logo is checked for real alpha transparency so opaque box art is never used as a logo.
+ *     2. LaunchBox GamesDB {@code Fanart - Background} (16:9 HD clean key art — covers Switch 1 & 2 exclusives!)
+ *     3. Steam Store CDN {@code library_hero_2x.jpg} / {@code library_hero.jpg} (HD textless key art)
+ *     4. LaunchBox GamesDB {@code Screenshot - Gameplay} (16:9 HD gameplay)
+ *     5. Steam Store {@code appdetails} HD gameplay screenshot / {@code page_bg_generated_v6b.jpg}
+ * - Transparent logo / marquee (transparent padding automatically trimmed for crisp, uniform sizing):
+ *     1. LaunchBox GamesDB {@code Clear Logo} (prioritizing North America / World / Europe over Japan)
+ *     2. Steam Store CDN {@code logo_2x.png} / {@code logo.png}
+ *     3. Wikidata {@code P154} official logo image (via English Wikipedia pageprops)
+ *     4. English Wikipedia article images ({@code imlimit=100})
+ *     5. Wikimedia Commons / English Wikipedia File namespace search
  */
 public final class LaunchArt {
     private LaunchArt() {}
 
     private static final String TAG = "LaunchArt";
-    private static final long RETRY_MS = 24L * 3600L * 1000L;
-    private static final int TIMEOUT_MS = 7000;
-    private static final int MAX_BYTES = 12 << 20;
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.5";
+    private static final long RETRY_PARTIAL_MS = 15L * 60L * 1000L;     // retry missing art after 15 min
+    private static final long RETRY_COMPLETE_MS = 30L * 24L * 3600L * 1000L;
+    private static final int TIMEOUT_MS = 7500;
+    private static final int MAX_BYTES = 14 << 20;
+    private static final int MAX_HERO_W = 1920;
+    private static final int MAX_LOGO_W = 1024;
+    private static final int MAX_LOGO_H = 512;
 
-    private static final Set<String> IN_FLIGHT = ConcurrentHashMap.newKeySet();
-    private static final ExecutorService IO = Executors.newFixedThreadPool(2, r -> {
-        Thread t = new Thread(r, "onyx-launch-art");
+    // Waiter map per titleId: concurrent prefetch + UI fetch share one network job and ALL callbacks fire!
+    private static final ConcurrentHashMap<String, List<Callback>> IN_FLIGHT = new ConcurrentHashMap<>();
+    private static final ExecutorService IO = Executors.newFixedThreadPool(4, r -> {
+        Thread t = new Thread(r, "prism-launch-art");
         t.setDaemon(true);
-        t.setPriority(Thread.MIN_PRIORITY + 1);
+        t.setPriority(Thread.MIN_PRIORITY + 2);
         return t;
     });
+
+    private static final Pattern LB_CARD_RE = Pattern.compile(
+            "<a[^>]+href=\"/games/details/(\\d+)(?:-[^\"]*)?\"[^>]*>([\\s\\S]*?)</a>",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern LB_IMG_RE = Pattern.compile(
+            "href=\"(https://images\\.launchbox-app\\.com/[^\"]+)\"[^>]*?data-title=\"([^\"]+)\"",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern HTML_TAG_RE = Pattern.compile("<[^>]+>");
 
     public interface Callback {
         void onReady(Bitmap hero, Bitmap logo);
@@ -68,28 +93,28 @@ public final class LaunchArt {
         if (titleId == null || titleId.isEmpty()) return null;
         File custom = GamePictures.banner(c, titleId);
         if (custom != null && custom.isFile()) return custom;
-        return new File(dir(c, titleId), "hero_v3.jpg");
+        return new File(dir(c, titleId), "hero_v4.jpg");
     }
 
     public static File logoFile(Context c, String titleId) {
         if (titleId == null || titleId.isEmpty()) return null;
-        return new File(dir(c, titleId), "logo.png");
+        return new File(dir(c, titleId), "logo_v4.png");
     }
 
     private static File stampFile(Context c, String titleId) {
-        return new File(dir(c, titleId), ".checked_v3");
+        return new File(dir(c, titleId), ".checked_v4");
     }
 
-    /** Loads cached hero/logo immediately from disk (null if not cached yet). */
+    /** Loads cached hero immediately from disk (null if not cached yet). */
     public static Bitmap loadCachedHero(Context c, String titleId) {
         File f = heroFile(c, titleId);
-        return f != null && f.isFile() ? decodeScaled(f, 1280, 720) : null;
+        return f != null && f.isFile() ? decodeScaled(f, 1600, 1080) : null;
     }
 
     /** Loads cached transparent logo immediately from disk (null if not cached yet). */
     public static Bitmap loadCachedLogo(Context c, String titleId) {
         File f = logoFile(c, titleId);
-        return f != null && f.isFile() ? decodeScaled(f, 800, 360) : null;
+        return f != null && f.isFile() ? decodeScaled(f, 1024, 480) : null;
     }
 
     /** Silently prefetches hero + logo on a background thread if not already cached. */
@@ -98,8 +123,9 @@ public final class LaunchArt {
     }
 
     /**
-     * Fetches hero wallpaper and transparent logo on a background thread if missing, then notifies {@code cb}
-     * (on a background thread; caller posts to UI). Safe to call repeatedly — deduplicated per title ID.
+     * Fetches HD background wallpaper and trimmed transparent marquee logo on a background thread if missing,
+     * then notifies {@code cb} (on a background thread; caller posts to UI). Safe to call concurrently —
+     * multiple callers for the same title share one job and every registered callback is notified.
      */
     public static void fetch(Context c, String titleId, String gameName, Callback cb) {
         if (c == null || titleId == null || titleId.isEmpty() || "null".equals(titleId)) return;
@@ -112,11 +138,27 @@ public final class LaunchArt {
         File hf = heroFile(app, tid);
         File lf = logoFile(app, tid);
         boolean hasHero = hf != null && hf.isFile() && hf.length() > 2048;
-        boolean hasLogo = lf != null && lf.isFile() && lf.length() > 1024;
+        boolean hasLogo = lf != null && lf.isFile() && lf.length() > 512;
+        if (hasHero && hasLogo) {
+            if (cb != null) {
+                IO.execute(() -> cb.onReady(loadCachedHero(app, tid), loadCachedLogo(app, tid)));
+            }
+            return;
+        }
+
         File stamp = stampFile(app, tid);
-        boolean recentlyChecked = stamp.isFile() && (System.currentTimeMillis() - stamp.lastModified()) < RETRY_MS;
-        if ((hasHero && hasLogo) || recentlyChecked) return;
-        if (!IN_FLIGHT.add(tid)) return;
+        long retryWindow = (hasHero && hasLogo) ? RETRY_COMPLETE_MS : RETRY_PARTIAL_MS;
+        boolean recentlyChecked = stamp.isFile() && (System.currentTimeMillis() - stamp.lastModified()) < retryWindow;
+        if (recentlyChecked) return;
+
+        // Deduplicate in-flight requests while preserving every caller's callback!
+        List<Callback> created = Collections.synchronizedList(new ArrayList<>(2));
+        if (cb != null) created.add(cb);
+        List<Callback> existing = IN_FLIGHT.putIfAbsent(tid, created);
+        if (existing != null) {
+            if (cb != null) existing.add(cb);
+            return;
+        }
 
         IO.execute(() -> {
             try {
@@ -124,76 +166,154 @@ public final class LaunchArt {
                 d.mkdirs();
                 boolean gotHero = hasHero;
                 boolean gotLogo = hasLogo;
+                boolean isSwitch2 = tid.startsWith("04");
 
-                java.util.List<String> variants = searchVariants(name);
+                List<String> variants = searchVariants(name);
 
-                // 1. Steam Store Search across title variants (gives transparent logo.png + textless library_hero.jpg)
-                Integer steamId = (!gotLogo || !gotHero) ? findSteamAppId(variants) : null;
-                if (steamId != null) {
-                    if (!gotLogo) {
-                        byte[] logoBytes = download("https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/logo.png");
-                        if (isValidImage(logoBytes, 80, 32) && hasTransparency(logoBytes)) {
-                            writeAtomically(new File(d, "logo.png"), logoBytes);
-                            gotLogo = true;
+                // --- SOURCE 1: LaunchBox GamesDB (1st-party Switch 1, Switch 2, AND multiplatform!) ---
+                List<String> lbGameplayFallback = Collections.emptyList();
+                if (!gotHero || !gotLogo) {
+                    LaunchBoxArt lb = findLaunchBoxArt(variants, isSwitch2);
+                    if (lb != null) {
+                        lbGameplayFallback = lb.screenshots;
+                        if (!gotLogo && !lb.clearLogos.isEmpty()) {
+                            for (int i = 0; i < Math.min(3, lb.clearLogos.size()); i++) {
+                                byte[] raw = download(lb.clearLogos.get(i));
+                                byte[] clean = processLogoBytes(raw);
+                                if (clean != null) {
+                                    writeAtomically(new File(d, "logo_v4.png"), clean);
+                                    gotLogo = true;
+                                    break;
+                                }
+                            }
                         }
-                    }
-                    if (!gotHero) {
-                        byte[] heroBytes = download("https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/library_hero.jpg");
-                        if (isValidImage(heroBytes, 400, 160)) {
-                            writeAtomically(new File(d, "hero_v3.jpg"), heroBytes);
-                            gotHero = true;
-                        }
-                    }
-                    // Clean textless 16:9 HD gameplay screenshot fallback if library_hero.jpg was unavailable
-                    if (!gotHero) {
-                        String shotUrl = findSteamScreenshotUrl(steamId);
-                        if (shotUrl != null) {
-                            byte[] shotBytes = download(shotUrl);
-                            if (isValidImage(shotBytes, 640, 320)) {
-                                writeAtomically(new File(d, "hero_v3.jpg"), shotBytes);
-                                gotHero = true;
+                        if (!gotHero && !lb.fanarts.isEmpty()) {
+                            for (int i = 0; i < Math.min(3, lb.fanarts.size()); i++) {
+                                byte[] raw = download(lb.fanarts.get(i));
+                                byte[] clean = processHeroBytes(raw);
+                                if (clean != null) {
+                                    writeAtomically(new File(d, "hero_v4.jpg"), clean);
+                                    gotHero = true;
+                                    break;
+                                }
                             }
                         }
                     }
                 }
 
-                // 2. English Wikipedia article images (covers 1st-party Nintendo & Switch exclusives reliably!)
-                if (!gotLogo) {
-                    String artLogoUrl = findWikipediaArticleLogoUrl(variants);
-                    if (artLogoUrl != null) {
-                        byte[] logoBytes = download(artLogoUrl);
-                        if (isValidImage(logoBytes, 80, 32) && hasTransparency(logoBytes)) {
-                            writeAtomically(new File(d, "logo.png"), logoBytes);
-                            gotLogo = true;
+                // --- SOURCE 2: Steam Store CDN (retina 2x logo + textless library_hero_2x / library_hero) ---
+                Integer steamId = (!gotLogo || !gotHero) ? findSteamAppId(variants) : null;
+                if (steamId != null) {
+                    if (!gotLogo) {
+                        String[] logoUrls = {
+                                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/logo_2x.png",
+                                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/logo.png"
+                        };
+                        for (String u : logoUrls) {
+                            byte[] clean = processLogoBytes(download(u));
+                            if (clean != null) {
+                                writeAtomically(new File(d, "logo_v4.png"), clean);
+                                gotLogo = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!gotHero) {
+                        String[] heroUrls = {
+                                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/library_hero_2x.jpg",
+                                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/library_hero.jpg"
+                        };
+                        for (String u : heroUrls) {
+                            byte[] clean = processHeroBytes(download(u));
+                            if (clean != null) {
+                                writeAtomically(new File(d, "hero_v4.jpg"), clean);
+                                gotHero = true;
+                                break;
+                            }
                         }
                     }
                 }
 
-                // 3. Wikimedia Commons / English Wikipedia File namespace search across title variants
+                // --- SOURCE 3: LaunchBox HD 16:9 Gameplay Screenshot fallback ---
+                if (!gotHero && !lbGameplayFallback.isEmpty()) {
+                    for (int i = 0; i < Math.min(3, lbGameplayFallback.size()); i++) {
+                        byte[] clean = processHeroBytes(download(lbGameplayFallback.get(i)));
+                        if (clean != null) {
+                            writeAtomically(new File(d, "hero_v4.jpg"), clean);
+                            gotHero = true;
+                            break;
+                        }
+                    }
+                }
+
+                // --- SOURCE 4: Steam HD Gameplay Screenshot / page_bg fallback ---
+                if (!gotHero && steamId != null) {
+                    String shotUrl = findSteamScreenshotUrl(steamId);
+                    if (shotUrl != null) {
+                        byte[] clean = processHeroBytes(download(shotUrl));
+                        if (clean != null) {
+                            writeAtomically(new File(d, "hero_v4.jpg"), clean);
+                            gotHero = true;
+                        }
+                    }
+                    if (!gotHero) {
+                        byte[] clean = processHeroBytes(download(
+                                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/page_bg_generated_v6b.jpg"));
+                        if (clean != null) {
+                            writeAtomically(new File(d, "hero_v4.jpg"), clean);
+                            gotHero = true;
+                        }
+                    }
+                }
+
+                // --- SOURCE 5: Wikidata P154 Official Logo + English Wikipedia Article Images ---
                 if (!gotLogo) {
-                    String wikiLogoUrl = findWikimediaLogoUrl(variants);
+                    String wikiLogoUrl = findWikipediaOrWikidataLogoUrl(variants);
                     if (wikiLogoUrl != null) {
-                        byte[] logoBytes = download(wikiLogoUrl);
-                        if (isValidImage(logoBytes, 80, 32) && hasTransparency(logoBytes)) {
-                            writeAtomically(new File(d, "logo.png"), logoBytes);
+                        byte[] clean = processLogoBytes(download(wikiLogoUrl));
+                        if (clean != null) {
+                            writeAtomically(new File(d, "logo_v4.png"), clean);
                             gotLogo = true;
                         }
                     }
                 }
 
-                // Clean up any legacy logo-polluted hero.jpg so disk stays tidy
-                File oldHero = new File(d, "hero.jpg");
-                if (oldHero.isFile()) oldHero.delete();
+                // --- SOURCE 6: Wikimedia Commons / Wikipedia File Namespace Search ---
+                if (!gotLogo) {
+                    String commonsUrl = findWikimediaLogoUrl(variants);
+                    if (commonsUrl != null) {
+                        byte[] clean = processLogoBytes(download(commonsUrl));
+                        if (clean != null) {
+                            writeAtomically(new File(d, "logo_v4.png"), clean);
+                            gotLogo = true;
+                        }
+                    }
+                }
 
-                // Record check timestamp so offline/unmatched games don't hammer network on every launch
+                // Tidy legacy pre-v4 cache files once upgraded
+                if (gotHero) {
+                    deleteQuiet(new File(d, "hero.jpg"));
+                    deleteQuiet(new File(d, "hero_v3.jpg"));
+                }
+                if (gotLogo) {
+                    deleteQuiet(new File(d, "logo.png"));
+                }
+                deleteQuiet(new File(d, ".checked_v3"));
+
                 try {
                     writeAtomically(stamp, (gotHero + "," + gotLogo).getBytes(StandardCharsets.UTF_8));
                 } catch (Throwable ignored) {}
 
-                if (cb != null && (gotHero || gotLogo)) {
+                List<Callback> waiters = IN_FLIGHT.remove(tid);
+                if (waiters != null && !waiters.isEmpty() && (gotHero || gotLogo)) {
                     Bitmap hero = loadCachedHero(app, tid);
                     Bitmap logo = loadCachedLogo(app, tid);
-                    cb.onReady(hero, logo);
+                    synchronized (waiters) {
+                        for (Callback w : waiters) {
+                            if (w == null) continue;
+                            try { w.onReady(hero, logo); } catch (Throwable ignored) {}
+                        }
+                    }
                 }
             } catch (Throwable t) {
                 Log.w(TAG, "launch art fetch failed for " + tid + " (" + name + "): " + t.getMessage());
@@ -203,32 +323,148 @@ public final class LaunchArt {
         });
     }
 
-    /** Builds clean title variants (full name, edition-stripped base title, subtitle) for high logo match rates. */
-    private static java.util.List<String> searchVariants(String name) {
-        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
-        set.add(name);
-        String stripped = name
-                .replaceAll("(?i)\\s*[-:+]?\\s*(Nintendo\\s+Switch(\\s+2)?\\s+Edition|Definitive\\s+Edition|Complete\\s+Edition|Special\\s+Edition|Ultimate\\s+Edition|Anniversary\\s+Edition|Game\\s+of\\s+the\\s+Year\\s+Edition|Deluxe\\s+Edition|Deluxe|Remastered|HD\\s+Remaster|HD|\\+\\s*Bowser'?s\\s+Fury)\\b.*", "")
-                .replaceAll("[:\\-+\\s]+$", "").trim();
-        if (stripped.length() >= 3) set.add(stripped);
-        int colon = stripped.indexOf(':');
-        if (colon > 0 && colon < stripped.length() - 4) {
-            String sub = stripped.substring(colon + 1).trim();
-            if (sub.length() >= 4) set.add(sub);
+    private static void deleteQuiet(File f) {
+        if (f != null && f.isFile()) {
+            try { f.delete(); } catch (Throwable ignored) {}
         }
-        return new java.util.ArrayList<>(set);
     }
 
-    private static int bestVariantScore(java.util.List<String> variants, String cand) {
-        int best = 0;
-        for (String v : variants) {
-            int sc = matchScore(norm(v), cand);
-            if (sc > best) best = sc;
-        }
-        return best;
+    // ---- LaunchBox GamesDB ----
+
+    private static final class LaunchBoxArt {
+        final List<String> clearLogos = new ArrayList<>();
+        final List<String> fanarts = new ArrayList<>();
+        final List<String> screenshots = new ArrayList<>();
     }
 
-    private static Integer findSteamAppId(java.util.List<String> variants) {
+    private static final class ScoredUrl {
+        final String url;
+        final int score;
+        ScoredUrl(String url, int score) { this.url = url; this.score = score; }
+    }
+
+    private static LaunchBoxArt findLaunchBoxArt(List<String> variants, boolean isSwitch2) {
+        String bestId = null;
+        int bestTotal = 0;
+
+        for (int vi = 0; vi < Math.min(2, variants.size()); vi++) {
+            String q = variants.get(vi);
+            try {
+                String url = "https://gamesdb.launchbox-app.com/games/results/" + encodePathSegment(q);
+                byte[] raw = download(url);
+                if (raw == null) continue;
+                String html = new String(raw, StandardCharsets.UTF_8);
+                Matcher m = LB_CARD_RE.matcher(html);
+                int seen = 0;
+                while (m.find() && seen < 24) {
+                    seen++;
+                    String gid = m.group(1);
+                    String inner = m.group(2);
+                    if (gid == null || inner == null) continue;
+
+                    // Extract clean text chunks separated by tags
+                    String flat = HTML_TAG_RE.matcher(inner).replaceAll("\n");
+                    String[] lines = flat.split("\n");
+                    String cardTitle = null;
+                    String cardPlatform = "";
+                    StringBuilder rest = new StringBuilder();
+                    for (String ln : lines) {
+                        String t = decodeHtmlEntities(ln).trim();
+                        if (t.isEmpty()) continue;
+                        if (cardTitle == null) {
+                            cardTitle = t;
+                        } else if (cardPlatform.isEmpty() && !t.equalsIgnoreCase("Add to collection")) {
+                            cardPlatform = t;
+                        } else {
+                            rest.append(' ').append(t);
+                        }
+                    }
+                    if (cardTitle == null) continue;
+
+                    int titleScore = bestVariantScore(variants, norm(cardTitle));
+                    if (titleScore < 68) continue;
+
+                    String platLow = cardPlatform.toLowerCase(Locale.ROOT);
+                    String metaLow = (cardTitle + " " + rest).toLowerCase(Locale.ROOT);
+                    int bonus = 0;
+
+                    if (isSwitch2 && platLow.contains("switch 2")) bonus += 24;
+                    else if (!isSwitch2 && platLow.equals("nintendo switch")) bonus += 20;
+                    else if (platLow.contains("switch")) bonus += 15;
+                    else if (platLow.contains("windows") || platLow.contains("playstation 5") || platLow.contains("playstation 4")) bonus += 6;
+                    else if (platLow.contains("game boy") || platLow.contains("nes") || platLow.contains("snes") || platLow.contains("nintendo 64")) bonus -= 12;
+
+                    if (metaLow.contains("rom hack") || metaLow.contains("homebrew") || metaLow.contains("fan game")) bonus -= 55;
+                    if (metaLow.contains("demake") || metaLow.contains("prototype") || metaLow.contains("soundtrack")) bonus -= 45;
+                    if (metaLow.contains(" demo") && !norm(variants.get(0)).contains("demo")) bonus -= 35;
+                    if (metaLow.contains("released")) bonus += 6;
+
+                    int total = titleScore + bonus;
+                    if (total > bestTotal) {
+                        bestTotal = total;
+                        bestId = gid;
+                    }
+                }
+                if (bestTotal >= 105 && bestId != null) break;
+            } catch (Throwable ignored) {}
+        }
+
+        if (bestId == null || bestTotal < 75) return null;
+
+        try {
+            byte[] raw = download("https://gamesdb.launchbox-app.com/games/images/" + bestId);
+            if (raw == null) return null;
+            String html = new String(raw, StandardCharsets.UTF_8);
+
+            List<ScoredUrl> logos = new ArrayList<>();
+            List<ScoredUrl> fanarts = new ArrayList<>();
+            List<ScoredUrl> shots = new ArrayList<>();
+            LinkedHashSet<String> seenUrls = new LinkedHashSet<>();
+
+            Matcher im = LB_IMG_RE.matcher(html);
+            while (im.find()) {
+                String imgUrl = im.group(1);
+                String dt = decodeHtmlEntities(im.group(2));
+                if (imgUrl == null || dt == null || !seenUrls.add(imgUrl)) continue;
+                String dtl = dt.toLowerCase(Locale.ROOT);
+                int regScore = launchBoxRegionScore(dtl);
+
+                if (dtl.contains("clear logo")) {
+                    logos.add(new ScoredUrl(imgUrl, regScore + (imgUrl.endsWith(".png") ? 10 : 0)));
+                } else if (dtl.contains("fanart - background")) {
+                    fanarts.add(new ScoredUrl(imgUrl, regScore));
+                } else if (dtl.contains("screenshot - gameplay")) {
+                    shots.add(new ScoredUrl(imgUrl, regScore));
+                }
+            }
+
+            Comparator<ScoredUrl> desc = (a, b) -> Integer.compare(b.score, a.score);
+            Collections.sort(logos, desc);
+            Collections.sort(fanarts, desc);
+            Collections.sort(shots, desc);
+
+            LaunchBoxArt out = new LaunchBoxArt();
+            for (ScoredUrl s : logos) out.clearLogos.add(s.url);
+            for (ScoredUrl s : fanarts) out.fanarts.add(s.url);
+            for (ScoredUrl s : shots) out.screenshots.add(s.url);
+            return out;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static int launchBoxRegionScore(String dtl) {
+        if (dtl.contains("(north america)") || dtl.contains("(united states)")) return 40;
+        if (dtl.contains("(world)")) return 35;
+        if (dtl.contains("(europe)") || dtl.contains("(united kingdom)") || dtl.contains("(australia)")) return 28;
+        if (!dtl.contains("(")) return 25;
+        if (dtl.contains("(japan)") || dtl.contains("(korea)") || dtl.contains("(china)") || dtl.contains("(taiwan)")) return 5;
+        return 15;
+    }
+
+    // ---- Steam Store API ----
+
+    private static Integer findSteamAppId(List<String> variants) {
         for (String q : variants) {
             try {
                 String url = "https://store.steampowered.com/api/storesearch/?term="
@@ -240,22 +476,26 @@ public final class LaunchArt {
                 if (items == null || items.length() == 0) continue;
                 int bestId = -1;
                 int bestScore = 0;
-                for (int i = 0; i < Math.min(items.length(), 8); i++) {
+                for (int i = 0; i < Math.min(items.length(), 10); i++) {
                     JSONObject it = items.optJSONObject(i);
                     if (it == null) continue;
-                    String cand = norm(it.optString("name", ""));
+                    String rawName = it.optString("name", "");
+                    String cand = norm(rawName);
                     int id = it.optInt("id", -1);
                     if (id <= 0 || cand.isEmpty()) continue;
                     int sc = bestVariantScore(variants, cand);
+                    String low = rawName.toLowerCase(Locale.ROOT);
+                    if (low.contains("soundtrack") || low.contains("artbook") || low.contains("season pass") || low.contains("dlc")) sc -= 35;
+                    if (low.contains("demo") && !norm(variants.get(0)).contains("demo")) sc -= 25;
                     if (sc > bestScore) { bestScore = sc; bestId = id; }
                 }
-                if (bestScore >= 70 && bestId > 0) return bestId;
+                if (bestScore >= 76 && bestId > 0) return bestId;
             } catch (Throwable ignored) {}
         }
         return null;
     }
 
-    /** Fetches a clean 16:9 textless gameplay screenshot from Steam Store appdetails. */
+    /** Fetches a clean 16:9 textless gameplay screenshot from Steam Store appdetails (prefers 2nd shot to skip menus). */
     private static String findSteamScreenshotUrl(int steamId) {
         try {
             byte[] raw = download("https://store.steampowered.com/api/appdetails?appids=" + steamId + "&filters=screenshots");
@@ -266,26 +506,34 @@ public final class LaunchArt {
             JSONObject data = entry.optJSONObject("data");
             JSONArray shots = data != null ? data.optJSONArray("screenshots") : null;
             if (shots == null || shots.length() == 0) return null;
-            JSONObject first = shots.optJSONObject(0);
-            String full = first != null ? first.optString("path_full", "") : "";
+            int idx = shots.length() >= 2 ? 1 : 0;
+            JSONObject pick = shots.optJSONObject(idx);
+            String full = pick != null ? pick.optString("path_full", "") : "";
+            if (full.isEmpty() && idx > 0) {
+                pick = shots.optJSONObject(0);
+                full = pick != null ? pick.optString("path_full", "") : "";
+            }
             return full.isEmpty() ? null : full;
         } catch (Throwable ignored) {
             return null;
         }
     }
 
-    /** Finds the game's official transparent logo directly from its English Wikipedia article's embedded images. */
-    private static String findWikipediaArticleLogoUrl(java.util.List<String> variants) {
-        for (String q : variants) {
+    // ---- Wikidata P154 + English Wikipedia Article Logos ----
+
+    private static String findWikipediaOrWikidataLogoUrl(List<String> variants) {
+        for (int vi = 0; vi < Math.min(2, variants.size()); vi++) {
+            String q = variants.get(vi);
             try {
                 String searchUrl = "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch="
-                        + URLEncoder.encode(q + " video game", "UTF-8") + "&srlimit=3&format=json";
+                        + URLEncoder.encode(q + " video game", "UTF-8") + "&srlimit=4&format=json";
                 byte[] sRaw = download(searchUrl);
                 if (sRaw == null) continue;
                 JSONObject sRoot = new JSONObject(new String(sRaw, StandardCharsets.UTF_8));
                 JSONObject sQuery = sRoot.optJSONObject("query");
                 JSONArray hits = sQuery != null ? sQuery.optJSONArray("search") : null;
                 if (hits == null || hits.length() == 0) continue;
+
                 String bestPage = null;
                 int bestPageScore = 0;
                 for (int i = 0; i < hits.length(); i++) {
@@ -296,20 +544,38 @@ public final class LaunchArt {
                     int sc = bestVariantScore(variants, norm(clean));
                     if (sc > bestPageScore) { bestPageScore = sc; bestPage = title; }
                 }
-                if (bestPage == null || bestPageScore < 60) continue;
+                if (bestPage == null || bestPageScore < 68) continue;
 
-                String imgListUrl = "https://en.wikipedia.org/w/api.php?action=query&titles="
-                        + URLEncoder.encode(bestPage, "UTF-8") + "&prop=images&imlimit=30&format=json";
-                byte[] iRaw = download(imgListUrl);
+                // 1. Try Wikidata P154 (structured official logo property) + article image list in ONE query!
+                String pageUrl = "https://en.wikipedia.org/w/api.php?action=query&titles="
+                        + URLEncoder.encode(bestPage, "UTF-8")
+                        + "&prop=pageprops|images&ppprop=wikibase_item&imlimit=100&format=json";
+                byte[] iRaw = download(pageUrl);
                 if (iRaw == null) continue;
                 JSONObject iRoot = new JSONObject(new String(iRaw, StandardCharsets.UTF_8));
                 JSONObject iQuery = iRoot.optJSONObject("query");
                 JSONObject pages = iQuery != null ? iQuery.optJSONObject("pages") : null;
                 if (pages == null) continue;
-                java.util.Iterator<String> pk = pages.keys();
+
+                Iterator<String> pk = pages.keys();
                 while (pk.hasNext()) {
                     JSONObject page = pages.optJSONObject(pk.next());
-                    JSONArray imgs = page != null ? page.optJSONArray("images") : null;
+                    if (page == null) continue;
+
+                    // Check Wikidata P154 first
+                    JSONObject pp = page.optJSONObject("pageprops");
+                    String qid = pp != null ? pp.optString("wikibase_item", "") : "";
+                    if (!qid.isEmpty()) {
+                        String wdFile = fetchWikidataP154(qid);
+                        if (wdFile != null && !isBadLogoFile(wdFile.toLowerCase(Locale.ROOT), norm(q))) {
+                            String url = resolveWikiImageUrl("https://commons.wikimedia.org/w/api.php", "File:" + wdFile);
+                            if (url == null) url = resolveWikiImageUrl("https://en.wikipedia.org/w/api.php", "File:" + wdFile);
+                            if (url != null) return url;
+                        }
+                    }
+
+                    // Fall back to article's embedded images (up to 100 images!)
+                    JSONArray imgs = page.optJSONArray("images");
                     if (imgs == null) continue;
                     String bestFile = null;
                     int bestFileScore = -1;
@@ -325,6 +591,7 @@ public final class LaunchArt {
                                 .replaceFirst("(?i)\\b(logo|wordmark|title|switch|en|us|eu)\\b", "");
                         int sc = bestVariantScore(variants, norm(cleanFt));
                         if (fl.contains("logo")) sc += 15;
+                        if (fl.contains("monochrome") || fl.contains("black")) sc -= 12;
                         if (sc > bestFileScore) { bestFileScore = sc; bestFile = ft; }
                     }
                     if (bestFile != null) {
@@ -337,17 +604,45 @@ public final class LaunchArt {
         return null;
     }
 
+    private static String fetchWikidataP154(String qid) {
+        try {
+            byte[] raw = download("https://www.wikidata.org/w/api.php?action=wbgetclaims&entity="
+                    + URLEncoder.encode(qid, "UTF-8") + "&property=P154&format=json");
+            if (raw == null) return null;
+            JSONObject root = new JSONObject(new String(raw, StandardCharsets.UTF_8));
+            JSONObject claims = root.optJSONObject("claims");
+            JSONArray p154 = claims != null ? claims.optJSONArray("P154") : null;
+            if (p154 == null || p154.length() == 0) return null;
+            String best = null;
+            for (int i = 0; i < p154.length(); i++) {
+                JSONObject c = p154.optJSONObject(i);
+                JSONObject snak = c != null ? c.optJSONObject("mainsnak") : null;
+                JSONObject dv = snak != null ? snak.optJSONObject("datavalue") : null;
+                String val = dv != null ? dv.optString("value", "") : "";
+                if (val.isEmpty()) continue;
+                String low = val.toLowerCase(Locale.ROOT);
+                if (!low.endsWith(".png") && !low.endsWith(".svg")) continue;
+                if (best == null || (best.toLowerCase(Locale.ROOT).contains("monochrome") && !low.contains("monochrome"))) {
+                    best = val;
+                }
+            }
+            return best;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     private static String resolveWikiImageUrl(String host, String fileTitle) {
         try {
             String url = host + "?action=query&titles=" + URLEncoder.encode(fileTitle, "UTF-8")
-                    + "&prop=imageinfo&iiprop=url|mime&iiurlwidth=640&format=json";
+                    + "&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&format=json";
             byte[] raw = download(url);
             if (raw == null) return null;
             JSONObject root = new JSONObject(new String(raw, StandardCharsets.UTF_8));
             JSONObject query = root.optJSONObject("query");
             JSONObject pages = query != null ? query.optJSONObject("pages") : null;
             if (pages == null) return null;
-            java.util.Iterator<String> keys = pages.keys();
+            Iterator<String> keys = pages.keys();
             while (keys.hasNext()) {
                 JSONObject p = pages.optJSONObject(keys.next());
                 JSONArray iiArr = p != null ? p.optJSONArray("imageinfo") : null;
@@ -362,25 +657,27 @@ public final class LaunchArt {
     }
 
     private static boolean isBadLogoFile(String fl, String wantNorm) {
-        if (fl.contains("nintendo switch") && !wantNorm.contains("nintendo switch")) return true;
-        return fl.contains("commons-logo") || fl.contains("wiki") || fl.contains("unity")
-                || fl.contains("unreal") || fl.contains("pegi") || fl.contains("esrb")
-                || fl.contains("cero") || fl.contains("ambox") || fl.contains("padlock")
-                || fl.contains("question") || fl.contains("star") || fl.contains("flag");
+        if (fl.contains("nintendo switch logo") && !wantNorm.contains("nintendo switch")) return true;
+        return fl.contains("commons-logo") || fl.contains("wikipedia") || fl.contains("wikimedia")
+                || fl.contains("unity_logo") || fl.contains("unreal_engine") || fl.contains("pegi")
+                || fl.contains("esrb") || fl.contains("cero_") || fl.contains("ambox")
+                || fl.contains("padlock") || fl.contains("question_book") || fl.contains("flag_of_")
+                || fl.contains("symbol_star") || fl.contains("featured_article_star") || fl.contains("good_article");
     }
 
-    private static String findWikimediaLogoUrl(java.util.List<String> variants) {
+    private static String findWikimediaLogoUrl(List<String> variants) {
         String[] hosts = {
                 "https://commons.wikimedia.org/w/api.php",
                 "https://en.wikipedia.org/w/api.php"
         };
-        for (String q : variants) {
+        for (int vi = 0; vi < Math.min(2, variants.size()); vi++) {
+            String q = variants.get(vi);
             String want = norm(q);
             for (String host : hosts) {
                 try {
                     String url = host + "?action=query&generator=search&gsrnamespace=6&gsrsearch="
                             + URLEncoder.encode(q + " logo", "UTF-8")
-                            + "&gsrlimit=10&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=640&format=json";
+                            + "&gsrlimit=12&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=960&format=json";
                     byte[] raw = download(url);
                     if (raw == null) continue;
                     JSONObject root = new JSONObject(new String(raw, StandardCharsets.UTF_8));
@@ -389,7 +686,7 @@ public final class LaunchArt {
                     if (pages == null) continue;
                     String bestUrl = null;
                     int bestScore = 0;
-                    java.util.Iterator<String> keys = pages.keys();
+                    Iterator<String> keys = pages.keys();
                     while (keys.hasNext()) {
                         JSONObject p = pages.optJSONObject(keys.next());
                         if (p == null) continue;
@@ -409,105 +706,347 @@ public final class LaunchArt {
                         String cleanTitle = title.replaceFirst("(?i)^File:", "").replaceFirst("(?i)\\.(png|svg)$", "")
                                 .replaceFirst("(?i)\\b(logo|wordmark|title|switch|en|us|eu)\\b", "");
                         int sc = bestVariantScore(variants, norm(cleanTitle));
+                        if (tl.contains("monochrome")) sc -= 12;
                         if (sc > bestScore) {
                             bestScore = sc;
                             bestUrl = imgUrl;
                         }
                     }
-                    if (bestScore >= 58 && bestUrl != null) return bestUrl;
+                    if (bestScore >= 64 && bestUrl != null) return bestUrl;
                 } catch (Throwable ignored) {}
             }
         }
         return null;
     }
 
-    /** True when the decoded image has transparent pixels (rejects opaque rectangular box art masquerading as a logo). */
-    private static boolean hasTransparency(byte[] data) {
-        if (data == null || data.length < 64) return false;
+    // ---- Image validation, trimming, and high-quality optimization ----
+
+    /**
+     * Validates a candidate hero wallpaper (must be crisp landscape >= 640x320, aspect >= 1.15),
+     * caps huge >1920px images to fast 1920px JPEG 90, and rejects vertical box art or tiny thumbnails.
+     */
+    private static byte[] processHeroBytes(byte[] data) {
+        if (data == null || data.length < 2048) return null;
         try {
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inSampleSize = 4;
-            Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length, o);
-            if (bmp == null) return false;
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+            int w = bounds.outWidth, h = bounds.outHeight;
+            if (w < 640 || h < 320) return null;
+            float aspect = w / (float) h;
+            if (aspect < 1.15f) return null; // reject square covers & portrait art
+
+            if (w <= MAX_HERO_W && data.length <= 1500 * 1024 && isJpeg(data)) {
+                return data;
+            }
+            BitmapFactory.Options dec = new BitmapFactory.Options();
+            dec.inScaled = false;
+            int s = 1;
+            while (w / (s * 2) >= MAX_HERO_W) s *= 2;
+            dec.inSampleSize = s;
+            Bitmap bm = BitmapFactory.decodeByteArray(data, 0, data.length, dec);
+            if (bm == null) return null;
             try {
-                if (!bmp.hasAlpha()) return false;
+                Bitmap out = bm;
+                if (bm.getWidth() > MAX_HERO_W) {
+                    int nh = Math.max(1, Math.round(bm.getHeight() * (MAX_HERO_W / (float) bm.getWidth())));
+                    out = Bitmap.createScaledBitmap(bm, MAX_HERO_W, nh, true);
+                }
+                try {
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream(96 * 1024);
+                    if (!out.compress(Bitmap.CompressFormat.JPEG, 90, bos)) return null;
+                    return bos.toByteArray();
+                } finally {
+                    if (out != bm) out.recycle();
+                }
+            } finally {
+                bm.recycle();
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Validates a candidate transparent marquee logo (rejects opaque box art, rejects near-empty images),
+     * tightly trims excess transparent margins so every game's marquee renders at a bold, uniform scale,
+     * and re-encodes as crisp lossless PNG.
+     */
+    private static byte[] processLogoBytes(byte[] data) {
+        if (data == null || data.length < 256) return null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+            int ow = bounds.outWidth, oh = bounds.outHeight;
+            if (ow < 80 || oh < 32) return null;
+
+            BitmapFactory.Options dec = new BitmapFactory.Options();
+            dec.inScaled = false;
+            dec.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            int s = 1;
+            while (s < 8 && (ow / (s * 2) >= MAX_LOGO_W || oh / (s * 2) >= MAX_LOGO_H * 2)) s *= 2;
+            dec.inSampleSize = s;
+            Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length, dec);
+            if (bmp == null) return null;
+            try {
+                if (!bmp.hasAlpha()) return null;
                 int w = bmp.getWidth(), h = bmp.getHeight();
-                if (w < 4 || h < 4) return false;
-                int[] corners = {
-                        bmp.getPixel(0, 0), bmp.getPixel(w - 1, 0),
-                        bmp.getPixel(0, h - 1), bmp.getPixel(w - 1, h - 1),
-                        bmp.getPixel(w / 2, 0), bmp.getPixel(w / 2, h - 1)
+                if (w < 64 || h < 24) return null;
+
+                int[] px = new int[w * h];
+                bmp.getPixels(px, 0, w, 0, 0, w, h);
+
+                // Verify genuine alpha transparency on outer border (rejects opaque rectangular box art)
+                int[] edgeSamples = {
+                        px[0], px[w - 1], px[(h - 1) * w], px[h * w - 1],
+                        px[w / 2], px[(h - 1) * w + w / 2],
+                        px[(h / 2) * w], px[(h / 2) * w + w - 1]
                 };
-                int transparent = 0;
-                for (int px : corners) if (((px >>> 24) & 0xFF) < 220) transparent++;
-                return transparent >= 2;
+                int transparentEdges = 0;
+                for (int p : edgeSamples) {
+                    if (((p >>> 24) & 0xFF) < 200) transparentEdges++;
+                }
+                if (transparentEdges < 2) return null;
+
+                // Compute tight non-transparent bounding box & verify sufficient visible ink
+                int minX = w, minY = h, maxX = -1, maxY = -1;
+                int opaqueCount = 0;
+                for (int y = 0; y < h; y++) {
+                    int row = y * w;
+                    for (int x = 0; x < w; x++) {
+                        int a = (px[row + x] >>> 24) & 0xFF;
+                        if (a >= 16) {
+                            opaqueCount++;
+                            if (x < minX) minX = x;
+                            if (x > maxX) maxX = x;
+                            if (y < minY) minY = y;
+                            if (y > maxY) maxY = y;
+                        }
+                    }
+                }
+                if (maxX <= minX || maxY <= minY) return null;
+                int cw = maxX - minX + 1;
+                int ch = maxY - minY + 1;
+                if (cw < 64 || ch < 20) return null;
+                float fillRatio = opaqueCount / (float) (cw * ch);
+                if (fillRatio < 0.02f) return null; // reject blank/corrupt specks
+
+                // Add 2 px anti-alias safety margin
+                int x0 = Math.max(0, minX - 2);
+                int y0 = Math.max(0, minY - 2);
+                int x1 = Math.min(w, maxX + 3);
+                int y1 = Math.min(h, maxY + 3);
+                int tw = x1 - x0;
+                int th = y1 - y0;
+
+                Bitmap cropped = Bitmap.createBitmap(bmp, x0, y0, tw, th);
+                try {
+                    Bitmap finalBm = cropped;
+                    if (tw > MAX_LOGO_W || th > MAX_LOGO_H) {
+                        float scale = Math.min(MAX_LOGO_W / (float) tw, MAX_LOGO_H / (float) th);
+                        int nw = Math.max(1, Math.round(tw * scale));
+                        int nh = Math.max(1, Math.round(th * scale));
+                        finalBm = Bitmap.createScaledBitmap(cropped, nw, nh, true);
+                    }
+                    try {
+                        ByteArrayOutputStream bos = new ByteArrayOutputStream(32 * 1024);
+                        if (!finalBm.compress(Bitmap.CompressFormat.PNG, 100, bos)) return null;
+                        return bos.toByteArray();
+                    } finally {
+                        if (finalBm != cropped) finalBm.recycle();
+                    }
+                } finally {
+                    if (cropped != bmp) cropped.recycle();
+                }
             } finally {
                 bmp.recycle();
             }
         } catch (Throwable ignored) {
-            return false;
+            return null;
         }
+    }
+
+    private static boolean isJpeg(byte[] d) {
+        return d.length >= 3 && (d[0] & 0xFF) == 0xFF && (d[1] & 0xFF) == 0xD8 && (d[2] & 0xFF) == 0xFF;
+    }
+
+    // ---- Title Normalization & Strict Numeral-Aware Matching ----
+
+    private static List<String> searchVariants(String name) {
+        LinkedHashSet<String> set = new LinkedHashSet<>();
+        set.add(name);
+        String stripped = name
+                .replaceAll("(?i)\\s*[-–—:+]?\\s*(Nintendo\\s+Switch(\\s+2)?\\s+Edition|Definitive\\s+Edition|Complete\\s+Edition|Special\\s+Edition|Ultimate\\s+Edition|Anniversary\\s+Edition|Game\\s+of\\s+the\\s+Year\\s+Edition|Collector'?s\\s+Edition|Deluxe\\s+Edition|Deluxe|Remastered|HD\\s+Remaster|HD|\\+\\s*Bowser'?s\\s+Fury|\\+\\s*Rabbids.*)\\b.*", "")
+                .replaceAll("[:\\-–—+\\s]+$", "").trim();
+        if (stripped.length() >= 3) set.add(stripped);
+        int colon = stripped.indexOf(':');
+        if (colon > 2) {
+            String mainPart = stripped.substring(0, colon).trim();
+            String subPart = stripped.substring(colon + 1).trim();
+            if (subPart.length() >= 5) set.add(subPart);
+            if (mainPart.length() >= 4 && !mainPart.equalsIgnoreCase("the legend of zelda")) {
+                // Only add base prefix if it isn't a generic franchise stem
+            }
+        }
+        return new ArrayList<>(set);
+    }
+
+    private static int bestVariantScore(List<String> variants, String cand) {
+        int best = 0;
+        for (int i = 0; i < variants.size(); i++) {
+            int sc = matchScore(norm(variants.get(i)), cand);
+            if (i > 0) sc -= 4; // slightly prefer exact full title match over stripped variant
+            if (sc > best) best = sc;
+        }
+        return best;
     }
 
     private static String cleanName(String s) {
         return s.replace("™", "").replace("®", "").replace("©", "")
+                .replace('\u2019', '\'').replace('\u2018', '\'')
+                .replace('\u2013', '-').replace('\u2014', '-')
                 .replaceAll("\\s+", " ").trim();
     }
 
     private static String norm(String s) {
-        return cleanName(s).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
+        String raw = cleanName(s).toLowerCase(Locale.ROOT)
+                .replace("&", " and ")
+                .replaceAll("[^a-z0-9 ]", " ")
+                .replaceAll("\\s+", " ").trim();
+        if (raw.isEmpty()) return "";
+        String[] parts = raw.split(" ");
+        StringBuilder sb = new StringBuilder(raw.length());
+        for (String p : parts) {
+            if (p.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(normalizeToken(p));
+        }
+        return sb.toString();
     }
 
-    /** Returns 0..100 similarity score between normalized titles so we never mismatch unrelated games. */
-    private static int matchScore(String want, String cand) {
-        if (want.equals(cand)) return 100;
-        if (cand.startsWith(want) || want.startsWith(cand)) {
-            int diff = Math.abs(want.length() - cand.length());
-            return Math.max(60, 92 - diff);
+    private static String normalizeToken(String t) {
+        switch (t) {
+            case "ii": return "2";
+            case "iii": return "3";
+            case "iv": return "4";
+            case "vi": return "6";
+            case "vii": return "7";
+            case "viii": return "8";
+            case "ix": return "9";
+            case "dx": return "deluxe";
+            default: return t;
         }
+    }
+
+    private static boolean isNumericToken(String t) {
+        if (t.isEmpty()) return false;
+        for (int i = 0; i < t.length(); i++) {
+            char ch = t.charAt(i);
+            if (ch < '0' || ch > '9') return false;
+        }
+        return true;
+    }
+
+    /** Strict numeral-aware 0..100 title similarity score so sequels (e.g. 2 vs 3, 8 vs 7) never mismatch. */
+    private static int matchScore(String want, String cand) {
+        if (want.isEmpty() || cand.isEmpty()) return 0;
+        if (want.equals(cand)) return 100;
+
         String[] wt = want.split(" ");
         String[] ct = cand.split(" ");
-        int hit = 0;
+
+        // Penalize mismatched numbers heavily (e.g. "mario kart 8" must NOT match "mario kart 7")
+        int numPenalty = 0;
         for (String w : wt) {
-            if (w.length() <= 1) continue;
-            for (String c : ct) if (w.equals(c)) { hit++; break; }
+            if (isNumericToken(w) && !containsToken(ct, w)) numPenalty += 38;
         }
-        int denom = Math.max(wt.length, ct.length);
-        return denom == 0 ? 0 : (hit * 100) / denom;
+        for (String c : ct) {
+            if (isNumericToken(c) && !containsToken(wt, c)) numPenalty += 28;
+        }
+
+        int base;
+        if ((cand.startsWith(want + " ") || want.startsWith(cand + " ")) && numPenalty == 0) {
+            int diff = Math.abs(want.length() - cand.length());
+            base = Math.max(66, 94 - diff);
+        } else {
+            int hit = 0;
+            int totalW = 0;
+            for (String w : wt) {
+                if (w.equals("the") || w.equals("of") || w.equals("and")) continue;
+                totalW++;
+                if (containsToken(ct, w)) hit++;
+            }
+            int totalC = 0;
+            for (String c : ct) {
+                if (c.equals("the") || c.equals("of") || c.equals("and")) continue;
+                totalC++;
+            }
+            int denom = Math.max(1, Math.max(totalW, totalC));
+            base = (hit * 100) / denom;
+        }
+        return Math.max(0, base - numPenalty);
     }
 
+    private static boolean containsToken(String[] arr, String target) {
+        for (String s : arr) if (target.equals(s)) return true;
+        return false;
+    }
+
+    private static String encodePathSegment(String s) throws Exception {
+        return URLEncoder.encode(s, "UTF-8").replace("+", "%20");
+    }
+
+    private static String decodeHtmlEntities(String s) {
+        return s.replace("&amp;", "&")
+                .replace("&#x27;", "'")
+                .replace("&#39;", "'")
+                .replace("&quot;", "\"")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&nbsp;", " ");
+    }
+
+    // ---- HTTP & Disk I/O ----
+
     private static byte[] download(String urlStr) {
+        if (urlStr == null || urlStr.isEmpty()) return null;
         HttpURLConnection conn = null;
         try {
-            conn = (HttpURLConnection) new URL(urlStr).openConnection();
-            conn.setConnectTimeout(TIMEOUT_MS);
-            conn.setReadTimeout(TIMEOUT_MS);
-            conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) PrismNative/1.0");
-            if (conn.getResponseCode() != 200) return null;
-            try (InputStream in = conn.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-                byte[] buf = new byte[16384];
-                int n, total = 0;
-                while ((n = in.read(buf)) > 0) {
-                    total += n;
-                    if (total > MAX_BYTES) return null;
-                    out.write(buf, 0, n);
+            String cur = urlStr;
+            for (int hops = 0; hops < 4; hops++) {
+                conn = (HttpURLConnection) new URL(cur).openConnection();
+                conn.setConnectTimeout(TIMEOUT_MS);
+                conn.setReadTimeout(TIMEOUT_MS);
+                conn.setInstanceFollowRedirects(false);
+                conn.setRequestProperty("User-Agent", USER_AGENT);
+                int code = conn.getResponseCode();
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    String loc = conn.getHeaderField("Location");
+                    conn.disconnect();
+                    conn = null;
+                    if (loc == null || loc.isEmpty()) return null;
+                    cur = new URL(new URL(cur), loc).toString();
+                    continue;
                 }
-                return out.toByteArray();
+                if (code != 200) return null;
+                try (InputStream in = conn.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream(32768)) {
+                    byte[] buf = new byte[16384];
+                    int n, total = 0;
+                    while ((n = in.read(buf)) > 0) {
+                        total += n;
+                        if (total > MAX_BYTES) return null;
+                        out.write(buf, 0, n);
+                    }
+                    return out.toByteArray();
+                }
             }
+            return null;
         } catch (Throwable ignored) {
             return null;
         } finally {
             if (conn != null) conn.disconnect();
         }
-    }
-
-    private static boolean isValidImage(byte[] data, int minW, int minH) {
-        if (data == null || data.length < 512) return false;
-        BitmapFactory.Options o = new BitmapFactory.Options();
-        o.inJustDecodeBounds = true;
-        BitmapFactory.decodeByteArray(data, 0, data.length, o);
-        return o.outWidth >= minW && o.outHeight >= minH;
     }
 
     private static void writeAtomically(File target, byte[] data) throws Exception {
@@ -532,10 +1071,13 @@ public final class LaunchArt {
             if (b.outWidth <= 0 || b.outHeight <= 0) return null;
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inSampleSize = 1;
+            o.inScaled = false;
             while (o.inSampleSize < 16 && (b.outWidth / (o.inSampleSize * 2) >= maxW || b.outHeight / (o.inSampleSize * 2) >= maxH)) {
                 o.inSampleSize *= 2;
             }
-            return BitmapFactory.decodeFile(f.getPath(), o);
+            Bitmap bm = BitmapFactory.decodeFile(f.getPath(), o);
+            if (bm != null) bm.setDensity(Bitmap.DENSITY_NONE);
+            return bm;
         } catch (Throwable ignored) {
             return null;
         }
