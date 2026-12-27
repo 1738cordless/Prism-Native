@@ -69,12 +69,15 @@ public final class ScreensOff {
     private static void cover(Dialog d, Activity a, boolean hint) {
         FrameLayout root = new FrameLayout(d.getContext());
         root.setBackgroundColor(Color.BLACK);
+        root.setForeground(null);
+        root.setDefaultFocusHighlightEnabled(false);
         if (hint) {   // said once, then gone: nothing stays lit
             TextView t = new TextView(d.getContext());
             t.setText("The build goes on. Tap a screen to bring it back.");
             t.setTextColor(0xFF8A8A8A);
             t.setTextSize(16);
             t.setGravity(Gravity.CENTER);
+            t.setDefaultFocusHighlightEnabled(false);
             root.addView(t, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             new Handler(Looper.getMainLooper()).postDelayed(() -> t.animate().alpha(0f).setDuration(600).withEndAction(() -> t.setVisibility(View.GONE)), 3000);
         }
@@ -86,15 +89,44 @@ public final class ScreensOff {
         d.setOnCancelListener(x -> hide());   // Back
         Window w = d.getWindow();
         if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.BLACK));
             WindowManager.LayoutParams lp = w.getAttributes();
             lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF;   // the lowest the panel goes
             lp.buttonBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF;
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             w.setAttributes(lp);
+            w.setDecorFitsSystemWindows(false);
             w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
             w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
-            w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
+            View decor = w.getDecorView();
+            decor.setBackgroundColor(Color.BLACK);
+            decor.setForeground(null);
+            decor.setDefaultFocusHighlightEnabled(false);
+            clearFocusHighlight(decor);
+            decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LOW_PROFILE);
+            try {
+                android.view.WindowInsetsController ctrl = w.getInsetsController();
+                if (ctrl != null) {
+                    ctrl.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    ctrl.hide(android.view.WindowInsets.Type.statusBars() | android.view.WindowInsets.Type.navigationBars());
+                }
+            } catch (Throwable ignored) {}
         }
-        try { d.show(); root.requestFocus(); } catch (RuntimeException e) { android.util.Log.w("peanuts", "screens off: " + e); }
+        try {
+            d.show();
+            if (w != null) clearFocusHighlight(w.getDecorView());
+            root.requestFocus();
+        } catch (RuntimeException e) { android.util.Log.w("peanuts", "screens off: " + e); }
+    }
+
+    /** Strips Android's built-in yellow/green focus highlight rectangle from every view in the black-screen overlay. */
+    private static void clearFocusHighlight(View v) {
+        if (v == null) return;
+        v.setDefaultFocusHighlightEnabled(false);
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup vg = (android.view.ViewGroup) v;
+            for (int i = 0; i < vg.getChildCount(); i++) clearFocusHighlight(vg.getChildAt(i));
+        }
     }
 }
