@@ -4,9 +4,9 @@
 
 # Supported Games â€” Prism Native
 
-Prism Native supports **318 titles** out of the box: **265 Gen 1 (Switch) titles** and **53 Gen 2 (Switch 2) titles**. No game files, keys, firmware, or shader libraries are included â€” Prism Native only runs legally dumped backups of games you own from your own console.
+Prism Native supports **319 titles** out of the box: **266 Gen 1 (Switch) titles** and **53 Gen 2 (Switch 2) titles**. No game files, keys, firmware, or shader libraries are included â€” Prism Native only runs legally dumped backups of games you own from your own console.
 
-> [â† Back to README](README.md) Â· [Gen 2 / Switch 2 (53)](#switch-2-titles-53) Â· [Gen 1 / Switch (265)](#switch-titles-265)
+> [â† Back to README](README.md) Â· [Gen 2 / Switch 2 (53)](#switch-2-titles-53) Â· [Gen 1 / Switch (266)](#switch-titles-266)
 
 ---
 
@@ -72,7 +72,7 @@ Switch 2 titles run on the bundled `libnxhost_s2.so` dual-engine. Titles marked 
 
 ---
 
-## Switch Titles (265)
+## Switch Titles (266)
 
 Switch titles run on the unified `libnxhost.so` host with pre-mapped shader tables and full on-device building.
 
@@ -142,6 +142,7 @@ Switch titles run on the unified `libnxhost.so` host with pre-mapped shader tabl
 | Dying Light Platinum Edition | `01008C8012920000` | 1.0.5 (v327680) |
 | EA SPORTS FC 27 | `0100C49025D3E000` | 1.8f.2caf (v655360) |
 | Europa | `0100C8E01DD16000` | 1.4.0 (v262144) |
+| Everhood | `0100E20014028000` | 1.1.2 (v196608) |
 | FANTASIAN Neo Dimension | `01001BB01E8E2000` | Base game (v0) or 1.0.2 (v131072) |
 | FANTASY LIFE i: The Girl Who Steals Time | `0100755017EE0000` | 2.2.0 (v917504) |
 | FINAL FANTASY (Pixel Remaster) | `01000EA014150000` | 1.2.0 (v262144) |

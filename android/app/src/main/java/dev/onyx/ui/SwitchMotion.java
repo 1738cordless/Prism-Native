@@ -360,8 +360,8 @@ public final class SwitchMotion {
         private void drawSlot(Canvas canvas, Slot slot, float breath, float alpha) {
             if (alpha <= 0.01f || !readViewRect(slot.view, slot.insetPx, workRect)) return;
             int a255 = Math.max(0, Math.min(255, Math.round(alpha * 255f)));
-            int colTop = lerpColor(baseColor, brightColor, Math.max(0f, breath * 0.90f));
-            int colBot = lerpColor(baseColor, brightColor, Math.min(1f, breath * 0.90f + 0.14f));
+            int colTop = lerpColor(baseColor, brightColor, Math.max(0f, breath * 0.80f));
+            int colBot = lerpColor(baseColor, brightColor, Math.min(1f, breath * 0.80f + 0.28f));
             int colMid = lerpColor(baseColor, brightColor, breath);
 
             float half = strokePx * 0.5f;

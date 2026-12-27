@@ -81,27 +81,10 @@ final class GameSettings {
      * builds the page once more, while it still shows the game
      */
     private static void shaderUpdateCard(MainActivity a, LinearLayout content, Game g) {
-        if (Profile.of(g.titleId) == null) return;
-        String key = g.packDir, id = g.titleId;
-        if (isShaderUpdateDismissed(a, id)) {
-            UPDATE.put(key, Boolean.FALSE);
-            return;
-        }
-        File game = new File(g.gameDir), pack = new File(g.packDir);
-        Boolean shown = UPDATE.get(key);
-        // shortcut: a check of another game still running starts none for this one (OffMain); its card comes with the page's next build, upgrade to a queue if that shows
-        UPDATE_CHECK.run(() -> !isShaderUpdateDismissed(a, id) && game.exists() && Pack.shaderUpdateAvailable(pack, id), () -> !a.isFinishing(), now -> {
-            Boolean was = UPDATE.put(key, now);
-            if (now != (was != null && was)) a.gameSettingsAgainFor(id);
-        }, e -> android.util.Log.w("GameSettings", "shader update check: " + e));   // no card: the game plays as it is
-        if (shown == null || !shown) return;
-        LinearLayout card = Ui.add(content, Ui.card(a), 12);
-        card.setPadding(Ui.dp(a, 14), Ui.dp(a, 12), Ui.dp(a, 14), Ui.dp(a, 12));
-        card.addView(Ui.text(a, "Shader update available", 15, R.color.bn_text, 700));
-        TextView t = Ui.add(card, Ui.small(a, "Optional: the game plays as it does now. This version of " + a.getString(R.string.app_name) + " makes shaders with an updated translator. "   // PEANUTS: the app's own name (upstream: "Banana Native")
-                + "Updating makes this game's shaders again on the phone, which can take a long time for a big game: keep the phone charging."), 6);
-        t.setTextSize(13);
-        Ui.add(card, Ui.action(a, 0, "Update shaders", Ui.Kind.PRIMARY, v -> a.updateShaders(g)), 10);
+        // Optional shader updates for already-playable packs are not nagged under Play;
+        // required shader rebuilds still use the Prepare button, and users can rebuild anytime in Storage.
+        if (g != null && g.packDir != null) UPDATE.put(g.packDir, Boolean.FALSE);
+        return;
     }
 
     /** A controller's L1 / R1: the next (+1) or previous (-1) tab of the game's page, round; false when there is nothing to switch to */

@@ -401,11 +401,13 @@ public final class PUi {
             LinearLayout col = new LinearLayout(c);
             col.setOrientation(LinearLayout.VERTICAL);
             col.setPadding(pad, 0, dp(c, 8), 0);
+            t.setFocusable(false);
             col.addView(t);
             TextView s = text(c, subtitle, 11, R.color.bn_accent, 600);
             s.setSingleLine(true);
             s.setEllipsize(TextUtils.TruncateAt.END);
-            s.setTextIsSelectable(true);
+            s.setFocusable(false);
+            s.setFocusableInTouchMode(false);
             col.addView(s);
             h.addView(col, weight());
         }

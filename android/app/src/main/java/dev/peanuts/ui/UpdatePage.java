@@ -107,6 +107,9 @@ public final class UpdatePage extends Activity {
             m.setAccessible(true);
             m.invoke(null, getWindow());
         } catch (ReflectiveOperationException | RuntimeException e) { Log.w(TAG, "focus frame: " + e); }
+        if (!notesOnly) {
+            dev.onyx.ui.SwitchFocus.ensureOnWindowReady(getWindow(), () -> SettingsPage.firstClickable(state));
+        }
     }
 
     @Override protected void onStart() {
@@ -344,7 +347,10 @@ public final class UpdatePage extends Activity {
                 failed(o, p);
                 break;
         }
-        if (refocus || !followed) state.post(() -> { View f = SettingsPage.firstClickable(state); if (f != null && !f.isInTouchMode()) f.requestFocus(); });
+        if (refocus || !followed) state.post(() -> {
+            View f = SettingsPage.firstClickable(state);
+            if (f != null) dev.onyx.ui.SwitchFocus.focusNow(f);
+        });
         followed = true;
         explain(o, p);
     }

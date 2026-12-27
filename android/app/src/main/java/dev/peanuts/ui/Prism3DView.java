@@ -117,12 +117,13 @@ final class Prism3DView extends View {
         super(c);
         this.pal = pal;
         this.density = c.getResources().getDisplayMetrics().density;
-        this.accentBase = OnyxTheme.focusBase(c);
-        this.accentBright = OnyxTheme.focusBright(c);
-        this.accentDeep = darken(shiftHue(accentBase, -12f, 1.05f, 0.92f), pal.dark ? 0.34f : 0.48f);
-        this.accentCool = shiftHue(accentBase, -16f, 1.06f, 0.96f);
-        this.accentWarm = shiftHue(accentBright, 14f, 0.96f, 1.08f);
-        this.accentCrystal = lerpColor(accentWarm, 0xFFFFFFFF, 0.42f);
+        // Always pure crisp white with subtle porcelain/silver 3D facet depth (independent of user accent color)
+        this.accentBase    = 0xFFE6EAF2;
+        this.accentBright  = 0xFFF7F9FC;
+        this.accentDeep    = pal.dark ? 0xFF8C96A8 : 0xFF9AA3B2;
+        this.accentCool    = 0xFFCFD6E3;
+        this.accentWarm    = 0xFFFCFDFF;
+        this.accentCrystal = 0xFFFFFFFF;
 
         capPaint.setStyle(Paint.Style.FILL);
         sheenPaint.setStyle(Paint.Style.FILL);

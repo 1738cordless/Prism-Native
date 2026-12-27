@@ -102,7 +102,7 @@ public final class OnyxDrawables {
 
     /** Clean stateless focus highlight painted strictly within the target's bounds. */
     private static final class FocusDrawable extends Drawable {
-        private final int accent, darkOuter;
+        private final int accent, brightAccent, darkOuter;
         private final OnyxTheme.FocusLook look;
         private final float radius, strokeW, d;
         private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -114,7 +114,8 @@ public final class OnyxDrawables {
         private final RectF innerRf = new RectF();
 
         FocusDrawable(Context c, float radiusDp) {
-            this.accent = OnyxTheme.accentColor(c);
+            this.accent = OnyxTheme.focusBase(c);
+            this.brightAccent = OnyxTheme.focusBright(c);
             this.look = OnyxTheme.focusLook(c);
             boolean isDark = OnyxTheme.dark(c);
             this.d = c.getResources().getDisplayMetrics().density;
@@ -155,7 +156,7 @@ public final class OnyxDrawables {
         }
 
         private FocusDrawable(FocusDrawable src) {
-            this.accent = src.accent; this.darkOuter = src.darkOuter;
+            this.accent = src.accent; this.brightAccent = src.brightAccent; this.darkOuter = src.darkOuter;
             this.look = src.look; this.radius = src.radius; this.strokeW = src.strokeW; this.d = src.d;
             this.ring.set(src.ring); this.innerWhite.set(src.innerWhite); this.contrast.set(src.contrast);
             this.fill.set(src.fill); this.glow.set(src.glow);
@@ -175,6 +176,10 @@ public final class OnyxDrawables {
 
             canvas.drawRoundRect(rf, rr, rr, fill);
 
+            ring.setShader(new android.graphics.LinearGradient(
+                    rf.left, rf.top, rf.left, rf.bottom,
+                    accent, brightAccent, android.graphics.Shader.TileMode.CLAMP));
+
             if (look == OnyxTheme.FocusLook.HALO) {
                 canvas.drawRoundRect(rf, rr, rr, glow);
                 canvas.drawRoundRect(rf, rr, rr, contrast);
@@ -192,6 +197,7 @@ public final class OnyxDrawables {
                 if (innerRf.width() > 2f && innerRf.height() > 2f) canvas.drawRoundRect(innerRf, inRr, inRr, innerWhite);
                 canvas.drawRoundRect(rf, rr, rr, ring);
             }
+            ring.setShader(null);
         }
 
         private static void drawBrackets(Canvas c, RectF r, float a, Paint p) {

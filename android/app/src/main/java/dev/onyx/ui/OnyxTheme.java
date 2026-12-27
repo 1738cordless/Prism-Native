@@ -291,26 +291,34 @@ public final class OnyxTheme {
     public static boolean clock24Hour(Context c) { return prefs(c).getBoolean("clock_24h", false); }
     public static void clock24Hour(Context c, boolean on) { prefs(c).edit().putBoolean("clock_24h", on).apply(); }
 
-    /** Breathing focus outline base color app-wide — follows the user's selected Accent color. */
+    /** Breathing focus outline base color app-wide — curated dual-color Switch-style lower stop for every Accent. */
     public static int focusBase(Context c) {
         if (c == null) return SwitchMotion.SWITCH_CYAN_BASE;
-        Accent a = accent(c);
-        if (a == Accent.CYAN) return SwitchMotion.SWITCH_CYAN_BASE;
-        if (a == Accent.MONOCHROME) return dark(c) ? 0xFFD0D5DE : 0xFF282C34;
-        return accentColor(c);
+        switch (accent(c)) {
+            case CYAN:       return SwitchMotion.SWITCH_CYAN_BASE;             // #13B9CC cyan-teal
+            case CORAL:      return 0xFFE82D42;                                // crimson-red
+            case COBALT:     return 0xFF2472FF;                                // electric cobalt
+            case EMERALD:    return 0xFF0FBF7A;                                // emerald-jade
+            case VIOLET:     return 0xFF7E4BFF;                                // deep indigo-violet
+            case AMBER:      return 0xFFF08A00;                                // warm tangerine-amber
+            case MONOCHROME: return dark(c) ? 0xFFB8C4D8 : 0xFF242B38;         // cool silver-ice / deep slate
+            default:         return accentColor(c);
+        }
     }
 
-    /** Breathing focus outline bright highlight peak — smoothly derived from the user's selected Accent color. */
+    /** Breathing focus outline bright peak — curated hue-shifted dual-color upper stop (matching Switch Cyan's cyan-to-mint breath). */
     public static int focusBright(Context c) {
         if (c == null) return SwitchMotion.SWITCH_CYAN_BRIGHT;
-        Accent a = accent(c);
-        if (a == Accent.CYAN) return SwitchMotion.SWITCH_CYAN_BRIGHT;
-        if (a == Accent.MONOCHROME) return dark(c) ? 0xFFFFFFFF : 0xFF646C7A;
-        int base = accentColor(c);
-        int r = Math.min(255, Math.round(android.graphics.Color.red(base) + (255 - android.graphics.Color.red(base)) * 0.44f));
-        int g = Math.min(255, Math.round(android.graphics.Color.green(base) + (255 - android.graphics.Color.green(base)) * 0.44f));
-        int b = Math.min(255, Math.round(android.graphics.Color.blue(base) + (255 - android.graphics.Color.blue(base)) * 0.44f));
-        return android.graphics.Color.rgb(r, g, b);
+        switch (accent(c)) {
+            case CYAN:       return SwitchMotion.SWITCH_CYAN_BRIGHT;           // #5AFEDC electric aqua-mint
+            case CORAL:      return 0xFFFF8866;                                // luminous coral-peach
+            case COBALT:     return 0xFF5CE1FF;                                // luminous sky-cyan
+            case EMERALD:    return 0xFF6BFFB8;                                // luminous mint-lime
+            case VIOLET:     return 0xFFE08CFF;                                // luminous orchid-magenta
+            case AMBER:      return 0xFFFFE05C;                                // luminous solar gold
+            case MONOCHROME: return dark(c) ? 0xFFFFFFFF : 0xFF5E7294;         // pure white / cool steel-blue
+            default:         return accentColor(c);
+        }
     }
 
     /** Active sidebar bar & selected text ink app-wide — follows the user's selected Accent color. */
