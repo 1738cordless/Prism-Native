@@ -54,7 +54,7 @@ public final class LaunchArt {
     private LaunchArt() {}
 
     private static final String TAG = "LaunchArt";
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.6";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.7";
     private static final String SGDB_API = "https://www.steamgriddb.com/api/v2";
     private static final long RETRY_PARTIAL_MS = 15L * 60L * 1000L;
     private static final long RETRY_COMPLETE_MS = 30L * 24L * 3600L * 1000L;
@@ -108,9 +108,10 @@ public final class LaunchArt {
         return new File(dir(c, titleId), ".checked_v5");
     }
 
-    /** Clears all cached scraped backgrounds/logos (keeps custom user banners) and evicts showcase memory caches. */
+    /** Clears all cached scraped backgrounds/logos/covers (keeps custom user banners) and evicts memory caches. */
     public static int clearAllCache(Context c) {
         BottomShowcaseView.clearMemoryCaches();
+        dev.onyx.ui.CatalogArt.clearAllCache(c);
         if (c == null) return 0;
         File root = rootDir(c);
         if (!root.isDirectory()) return 0;
