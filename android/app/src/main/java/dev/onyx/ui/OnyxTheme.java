@@ -435,6 +435,15 @@ public final class OnyxTheme {
             int id = tv.getId();
             if (id == android.R.id.message || id == android.R.id.text2) tv.setTextColor(secondary);
             else if (id == android.R.id.text1 || id == android.R.id.title || "alertTitle".equals(resName(tv))) tv.setTextColor(primary);
+            else if (tv.getBackground() == null) {
+                // Guarantee contrast on custom dialog body/list TextViews (e.g. SaveUi, CompanionImport, Sheet.Body)
+                // so white text NEVER blends into a light/white popup (or dark text into a dark popup).
+                int cur = tv.getCurrentTextColor();
+                float lum = Color.luminance(cur);
+                boolean isDarkDialog = dark(c);
+                if (!isDarkDialog && lum > 0.50f) tv.setTextColor(primary);
+                else if (isDarkDialog && lum < 0.28f) tv.setTextColor(primary);
+            }
         }
         if (v instanceof ViewGroup) {
             ViewGroup vg = (ViewGroup) v;

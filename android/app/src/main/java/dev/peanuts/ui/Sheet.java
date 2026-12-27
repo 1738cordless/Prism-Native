@@ -263,14 +263,14 @@ public class Sheet extends AlertDialog.Builder {
         /** A paragraph of the dialog's text, as a group */
         public TextView text(CharSequence s) {
             TextView t = PUi.text(getContext(), s, 15, R.color.bn_text, 400);
-            t.setTextColor(attr(getContext(), android.R.attr.textColorPrimary));
+            t.setTextColor(dev.onyx.ui.OnyxTheme.text(getContext()));
             return group(t);
         }
 
         /** A helper text: quieter and smaller, {@link #NOTE} under what it explains */
         public TextView note(CharSequence s) {
             TextView t = PUi.text(getContext(), s, 13, R.color.bn_text_2, 400);
-            t.setTextColor(attr(getContext(), android.R.attr.textColorSecondary));
+            t.setTextColor(dev.onyx.ui.OnyxTheme.text2(getContext()));
             return add(t, NOTE);
         }
 
