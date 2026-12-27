@@ -1,4 +1,4 @@
-# Game profile of Everhood (Switch, v196608 / 1.1.2).
+# Game profile of Everhood (Switch, v327680 / 1.1.2).
 # Unity 2018.4.27f1 IL2CPP, SDK 10, NVN. Generated from an extracted dump; awaiting on-device boot verification.
 
 # ---- Identity ----
@@ -11,9 +11,9 @@ ipa	Everhood.ipa
 app_category	public.app-category.role-playing-games
 
 # ---- Versions ----
-build	v196608	1.1.2	main=2ec80c8cb55b6e4691639d2139cfa027	subsdk0=84e50460493a12f26100e5150fbff271	sdk=d9add76fc264863d85fbbd1d70076c76
-package	v196608
-shader_versions	v196608
+build	v327680	1.1.2	main=2ec80c8cb55b6e4691639d2139cfa027	subsdk0=84e50460493a12f26100e5150fbff271	sdk=d9add76fc264863d85fbbd1d70076c76
+package	v327680
+shader_versions	v327680
 baseline	3
 
 # ---- Files ----
