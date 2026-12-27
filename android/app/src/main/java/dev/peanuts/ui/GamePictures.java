@@ -87,7 +87,15 @@ public final class GamePictures {
     /** "ES-DE" or "Cocoon" when the frontend's picture is the one shown, else null */
     private static String frontendOf(String m) { return m != null && m.startsWith(FRONTEND) ? m.split("\t", 3)[1] : null; }
 
-    /** The Artwork group inside Game options (GamePage): Cover, Background, and Marquee logo with SteamGridDB picker & custom photo import. */
+    private static java.lang.ref.WeakReference<Runnable> activeRefresh;
+    private static final java.util.concurrent.ExecutorService THUMB_IO = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "prism-art-thumb");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY + 2);
+        return t;
+    });
+
+    /** The Artwork group inside Game options (GamePage): Cover, Background, and Marquee logo with neat inline previews & zero-flash in-place updates. */
     static void rows(Activity a, LinearLayout body, String id, Runnable again) {
         PUi.add(body, PUi.section(a, "Artwork"), body.getChildCount() == 0 ? 6 : 18);
         LinearLayout card = PUi.add(body, PUi.listCard(a), 6);
@@ -95,45 +103,148 @@ public final class GamePictures {
         boolean hasKey = !PeanutsPrefs.steamGridDbKey(a).isEmpty();
         String sgNote = hasKey ? "SteamGridDB or device photo" : "Device photo (add SteamGridDB key to scrape)";
 
+        final PUi.Setting[] coverRef = new PUi.Setting[1];
+        final PUi.Setting[] bannerRef = new PUi.Setting[1];
+        final PUi.Setting[] logoRef = new PUi.Setting[1];
+        final android.widget.ImageView[] thumbs = new android.widget.ImageView[3];
+        final int[] thumbGen = {0};
+
+        // Smooth in-place refresh: updates labels & neat preview thumbnails without rebuilding or flashing the whole tab.
+        final Runnable refreshInPlace = () -> {
+            if (a.isFinishing() || !card.isAttachedToWindow()) return;
+            String cfNow = frontendOf(mark(from(a, id, "cover")));
+            String bfNow = frontendOf(mark(from(a, id, "banner")));
+            if (coverRef[0] != null) coverRef[0].value(cfNow != null ? "From " + cfNow : ownCover(a, id) ? "Custom cover" : "Automatic · " + sgNote);
+            if (bannerRef[0] != null) bannerRef[0].value(!banner(a, id).isFile() ? "Automatic · " + sgNote : (bfNow != null ? "From " + bfNow : "Custom background"));
+            if (logoRef[0] != null) logoRef[0].value(logo(a, id).isFile() ? "Custom logo" : "Automatic · " + sgNote);
+
+            final int g = ++thumbGen[0];
+            THUMB_IO.execute(() -> {
+                Bitmap bCover = decodeThumb(shown(a, id), 120);
+                if (bCover == null) bCover = dev.onyx.ui.CatalogArt.loadCoverSync(a, id);
+                Bitmap bHero = decodeThumb(LaunchArt.heroFile(a, id), 180);
+                Bitmap bLogo = decodeThumb(LaunchArt.logoFile(a, id), 180);
+                final Bitmap fc = bCover, fh = bHero, fl = bLogo;
+                a.runOnUiThread(() -> {
+                    if (g != thumbGen[0] || !card.isAttachedToWindow()) return;
+                    bindThumb(thumbs[0], fc);
+                    bindThumb(thumbs[1], fh);
+                    bindThumb(thumbs[2], fl);
+                });
+            });
+        };
+        activeRefresh = new java.lang.ref.WeakReference<>(refreshInPlace);
+
         String cf = frontendOf(mark(from(a, id, "cover"))), bf = frontendOf(mark(from(a, id, "banner")));
         PUi.Setting cover = new PUi.Setting(a, "", "Cover art", Haptics.on(Haptics.Word.TICK, v ->
                 ArtworkPickerDialog.open(a, id, gameName, ArtworkPickerDialog.Kind.COVER,
                         () -> pick(a, id, REQ_COVER),
-                        ownCover(a, id) ? () -> work(a, again, () -> fromGame(a, id), null) : null,
-                        again)))
+                        ownCover(a, id) ? () -> work(a, refreshInPlace, () -> {
+                            fromGame(a, id);
+                            dev.onyx.ui.CatalogArt.clearCache();
+                            BottomShowcaseView.clearMemoryCaches();
+                        }, null) : null,
+                        refreshInPlace)))
                 .value(cf != null ? "From " + cf : ownCover(a, id) ? "Custom cover" : "Automatic · " + sgNote).chevron(a);
         look(cover.view, "picture");
+        thumbs[0] = attachPreviewThumb(cover.view, 40, 40, false);
+        coverRef[0] = cover;
         card.addView(cover.view);
 
         PUi.Setting bannerRow = new PUi.Setting(a, "", "Background art", Haptics.on(Haptics.Word.TICK, v ->
                 ArtworkPickerDialog.open(a, id, gameName, ArtworkPickerDialog.Kind.HERO,
                         () -> pick(a, id, REQ_BANNER),
-                        banner(a, id).isFile() ? () -> work(a, again, () -> {
+                        banner(a, id).isFile() ? () -> work(a, refreshInPlace, () -> {
                             Files.deleteIfExists(banner(a, id).toPath());
                             mark(from(a, id, "banner"), null);
                             BottomShowcaseView.clearMemoryCaches();
                             GameArt.pictureChanged(id);
                         }, null) : null,
-                        again)))
+                        refreshInPlace)))
                 .value(!banner(a, id).isFile() ? "Automatic · " + sgNote : (bf != null ? "From " + bf : "Custom background")).chevron(a);
         look(bannerRow.view, "screen_landscape");
+        thumbs[1] = attachPreviewThumb(bannerRow.view, 68, 38, false);
+        bannerRef[0] = bannerRow;
         card.addView(bannerRow.view);
 
         PUi.Setting logoRow = new PUi.Setting(a, "", "Marquee logo", Haptics.on(Haptics.Word.TICK, v ->
                 ArtworkPickerDialog.open(a, id, gameName, ArtworkPickerDialog.Kind.LOGO,
                         () -> pick(a, id, REQ_LOGO),
-                        logo(a, id).isFile() ? () -> work(a, again, () -> {
+                        logo(a, id).isFile() ? () -> work(a, refreshInPlace, () -> {
                             Files.deleteIfExists(logo(a, id).toPath());
                             BottomShowcaseView.clearMemoryCaches();
                         }, null) : null,
-                        again)))
+                        refreshInPlace)))
                 .value(logo(a, id).isFile() ? "Custom logo" : "Automatic · " + sgNote).chevron(a);
         look(logoRow.view, "star");
+        thumbs[2] = attachPreviewThumb(logoRow.view, 68, 38, true);
+        logoRef[0] = logoRow;
         card.addView(logoRow.view);
+
+        card.post(refreshInPlace);
 
         PUi.add(body, PUi.small(a, hasKey
                 ? "Browse SteamGridDB covers, textless backgrounds, and transparent logos or choose your own photos from this device."
                 : "Choose your own photos from this device, or add a free SteamGridDB API key in Settings › Appearance › Artwork & Scraper to browse & scrape artwork."), 6);
+    }
+
+    /** Adds a crisp rounded preview thumbnail right before the row's trailing chevron. */
+    private static android.widget.ImageView attachPreviewThumb(LinearLayout row, int wDp, int hDp, boolean logoStyle) {
+        Context c = row.getContext();
+        int w = PUi.dp(c, wDp), h = PUi.dp(c, hDp), rad = PUi.dp(c, 6);
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(c);
+        frame.setBackground(PUi.round(logoStyle ? 0xFF1E222A : 0x22000000, rad, 0x33FFFFFF, PUi.dp(c, 0.75f)));
+        frame.setClipToOutline(true);
+        frame.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(android.view.View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), rad);
+            }
+        });
+        android.widget.ImageView iv = new android.widget.ImageView(c);
+        iv.setScaleType(logoStyle ? android.widget.ImageView.ScaleType.FIT_CENTER : android.widget.ImageView.ScaleType.CENTER_CROP);
+        if (logoStyle) {
+            int p = PUi.dp(c, 4);
+            iv.setPadding(p, p, p, p);
+        }
+        frame.addView(iv, new android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+        frame.setVisibility(android.view.View.GONE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
+        lp.gravity = android.view.Gravity.CENTER_VERTICAL;
+        lp.leftMargin = PUi.dp(c, 8);
+        lp.rightMargin = PUi.dp(c, 4);
+        int insertAt = Math.max(0, row.getChildCount() - 1);
+        row.addView(frame, insertAt, lp);
+        return iv;
+    }
+
+    private static void bindThumb(android.widget.ImageView iv, Bitmap bm) {
+        if (iv == null || !(iv.getParent() instanceof android.view.View)) return;
+        android.view.View frame = (android.view.View) iv.getParent();
+        if (bm != null && !bm.isRecycled()) {
+            iv.setImageBitmap(bm);
+            frame.setVisibility(android.view.View.VISIBLE);
+        } else {
+            iv.setImageDrawable(null);
+            frame.setVisibility(android.view.View.GONE);
+        }
+    }
+
+    private static Bitmap decodeThumb(File f, int maxPx) {
+        if (f == null || !f.isFile() || f.length() == 0) return null;
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getPath(), o);
+            if (o.outWidth <= 0 || o.outHeight <= 0) return null;
+            int s = 1;
+            while (Math.max(o.outWidth, o.outHeight) / (s * 2) >= maxPx) s *= 2;
+            o.inJustDecodeBounds = false;
+            o.inSampleSize = s;
+            return BitmapFactory.decodeFile(f.getPath(), o);
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private static String resolveGameName(Context c, String id) {
@@ -279,7 +390,8 @@ public final class GamePictures {
 
     private static void pick(Activity a, String id, int request) {
         pending = id;
-        pendingAgain = GamePage.again();
+        Runnable inPlace = activeRefresh != null ? activeRefresh.get() : null;
+        pendingAgain = inPlace != null ? inPlace : GamePage.again();
         PeanutsPrefs.pictureFor(a, id);   // Android may make the app anew while the picker shows
         try { a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), request); }
         catch (android.content.ActivityNotFoundException e) { Toasts.makeText(a, "No app on this device can pick a picture.", Toast.LENGTH_LONG).show(); }
@@ -300,6 +412,8 @@ public final class GamePictures {
                 if (request == REQ_COVER) {
                     setCover(a, id, in);
                     mark(from(a, id, "cover"), "own");
+                    dev.onyx.ui.CatalogArt.clearCache();
+                    BottomShowcaseView.clearMemoryCaches();
                 } else if (request == REQ_BANNER) {
                     setBanner(a, id, in);
                     mark(from(a, id, "banner"), "own");

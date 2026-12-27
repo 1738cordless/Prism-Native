@@ -49,7 +49,7 @@ import dev.peanuts.ui.LaunchArt;
 public final class CatalogArt {
     private CatalogArt() {}
 
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.12";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.13";
     private static final String SGDB_API = "https://www.steamgriddb.com/api/v2";
     private static final int MAX_COVER_PX = 512;
     private static final int MAX_BANNER_PX = 1280;

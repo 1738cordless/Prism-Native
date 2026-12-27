@@ -76,6 +76,7 @@ public final class QlaunchHome {
     private static Runnable activeL1Action;
     private static Runnable activeR1Action;
     private static java.util.function.BiConsumer<String, Integer> activeBuildProgressUpdater;
+    private static java.util.function.BiConsumer<String, Bitmap> activeCoverUpdater;
     private static Runnable activeProfileRefresher;
     private static boolean pendingEntranceFade = false;
     private static String pendingReturnTarget = null;
@@ -109,6 +110,12 @@ public final class QlaunchHome {
     public static void updateBuildProgress(String titleId, int percent) {
         java.util.function.BiConsumer<String, Integer> u = activeBuildProgressUpdater;
         if (u != null && titleId != null) u.accept(titleId, percent);
+    }
+
+    /** Updates a live Home cover tile in place immediately after Cover Art is changed in Game Options. */
+    public static void updateCover(String titleId, Bitmap b) {
+        java.util.function.BiConsumer<String, Bitmap> u = activeCoverUpdater;
+        if (u != null && titleId != null) u.accept(titleId, b);
     }
 
     public static void setActiveOptionsAction(Runnable r) { activeOptionsAction = r; }
@@ -149,7 +156,7 @@ public final class QlaunchHome {
         public final String titleId, name, statusTag, actionLabel;
         public final int statusColor, buildPercent;
         public final boolean ready, building, supported;
-        public final Bitmap icon;
+        public Bitmap icon;
         public final Runnable onStart, onOptions;
 
         public Item(String titleId, String name, String statusTag, int statusColor, String actionLabel,
@@ -1473,10 +1480,34 @@ public final class QlaunchHome {
             }
         };
 
+        final java.util.function.BiConsumer<String, Bitmap> coverHook = (tid, bm) -> {
+            if (!root.isAttachedToWindow() || tid == null || bm == null) return;
+            for (Item it : homeItems) {
+                if (tid.equalsIgnoreCase(it.titleId)) it.icon = bm;
+            }
+            if (iconViewsOut != null) {
+                for (Map.Entry<String, ImageView> e : iconViewsOut.entrySet()) {
+                    if (tid.equalsIgnoreCase(e.getKey())) {
+                        ImageView iv = e.getValue();
+                        if (iv != null) {
+                            iv.setImageBitmap(bm);
+                            if (iv.getParent() instanceof ViewGroup) {
+                                ViewGroup vg = (ViewGroup) iv.getParent();
+                                if (vg.getChildCount() > 0 && vg.getChildAt(0) instanceof TextView) {
+                                    vg.getChildAt(0).setVisibility(View.GONE);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        };
+
         root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) {
                 v.getViewTreeObserver().addOnWindowFocusChangeListener(winFocusListener);
                 activeBuildProgressUpdater = buildProgressHook;
+                activeCoverUpdater = coverHook;
                 activeBackAction = null;
                 activeL1Action = null;
                 activeR1Action = null;
@@ -1513,6 +1544,7 @@ public final class QlaunchHome {
             @Override public void onViewDetachedFromWindow(View v) {
                 v.getViewTreeObserver().removeOnWindowFocusChangeListener(winFocusListener);
                 if (activeBuildProgressUpdater == buildProgressHook) activeBuildProgressUpdater = null;
+                if (activeCoverUpdater == coverHook) activeCoverUpdater = null;
                 activeOptionsAction = null;
                 activeL1Action = null;
                 activeR1Action = null;

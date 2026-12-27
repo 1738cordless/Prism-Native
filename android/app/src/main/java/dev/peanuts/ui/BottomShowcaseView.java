@@ -80,7 +80,9 @@ final class BottomShowcaseView extends FrameLayout {
     private final MarqueeSlot[] marqueeSlots = new MarqueeSlot[2];
     private int activeMarqueeSlot = 0;
 
+    private static volatile long cacheEpoch = 0L;
     private BottomScreen.Hover current;
+    private long boundEpoch = -1L;
     private volatile int activeGen = 0;
     private int bgAnimGen = 0;
     private int currentArtRank = ART_NONE;
@@ -89,6 +91,7 @@ final class BottomShowcaseView extends FrameLayout {
     private boolean stopped = false;
 
     static void clearMemoryCaches() {
+        cacheEpoch++;
         BG_CACHE.evictAll();
         LOGO_CACHE.evictAll();
     }
@@ -158,8 +161,9 @@ final class BottomShowcaseView extends FrameLayout {
     void bind(BottomScreen.Hover h, boolean animate) {
         if (h == null || h.titleId == null || h.titleId.isEmpty()) return;
         boolean sameTitle = current != null && h.titleId.equalsIgnoreCase(current.titleId);
+        boolean cacheDirty = boundEpoch != cacheEpoch;
         current = h;
-        if (sameTitle) {
+        if (sameTitle && !cacheDirty) {
             boolean wasStopped = stopped;
             stopped = false;
             if (wasStopped) settleLayers();
@@ -168,6 +172,7 @@ final class BottomShowcaseView extends FrameLayout {
             }
             return;
         }
+        boundEpoch = cacheEpoch;
 
         stopped = false;
         final int gen = ++activeGen;

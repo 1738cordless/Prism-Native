@@ -1019,6 +1019,7 @@ public final class Library {
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
             if (b == null) icons.remove(titleId); else icons.put(titleId, b);
             BottomScreen.icon(titleId, b);
+            dev.onyx.ui.QlaunchHome.updateCover(titleId, b);
             Library l = current;
             TextView tile = l == null ? null : l.tiles.get(titleId);
             if (tile != null && b != null) Motion.cover(tile, b);

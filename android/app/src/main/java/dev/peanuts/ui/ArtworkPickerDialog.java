@@ -313,6 +313,7 @@ final class ArtworkPickerDialog {
             if (kind == Kind.COVER) {
                 GamePictures.applyCoverBytes(a, titleId, raw);
                 CatalogArt.clearCache();
+                BottomShowcaseView.clearMemoryCaches();
                 return true;
             } else if (kind == Kind.HERO) {
                 GamePictures.applyBannerBytes(a, titleId, raw);

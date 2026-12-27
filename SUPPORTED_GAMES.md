@@ -4,9 +4,9 @@
 
 # Supported Games â€” Prism Native
 
-Prism Native supports **317 titles** out of the box: **264 Gen 1 (Switch) titles** and **53 Gen 2 (Switch 2) titles**. No game files, keys, firmware, or shader libraries are included â€” Prism Native only runs legally dumped backups of games you own from your own console.
+Prism Native supports **318 titles** out of the box: **265 Gen 1 (Switch) titles** and **53 Gen 2 (Switch 2) titles**. No game files, keys, firmware, or shader libraries are included â€” Prism Native only runs legally dumped backups of games you own from your own console.
 
-> [â† Back to README](README.md) Â· [Gen 2 / Switch 2 (53)](#switch-2-titles-53) Â· [Gen 1 / Switch (264)](#switch-titles-264)
+> [â† Back to README](README.md) Â· [Gen 2 / Switch 2 (53)](#switch-2-titles-53) Â· [Gen 1 / Switch (265)](#switch-titles-265)
 
 ---
 
@@ -72,7 +72,7 @@ Switch 2 titles run on the bundled `libnxhost_s2.so` dual-engine. Titles marked 
 
 ---
 
-## Switch Titles (264)
+## Switch Titles (265)
 
 Switch titles run on the unified `libnxhost.so` host with pre-mapped shader tables and full on-device building.
 
@@ -280,6 +280,7 @@ Switch titles run on the unified `libnxhost.so` host with pre-mapped shader tabl
 | South Park: The Stick of Truth | `010095300B6A4000` | 1.01 (v65536) |
 | SPY×ANYA Operation Memories | `010089B01AB44000` | 1.0.1 (v65536) |
 | STAR OCEAN THE SECOND STORY R | `010065301A2E0000` | 1.1.0 (v196608) |
+| Stardew Valley | `0100E65002BB8000` | 1.6.15.13 (v1310720) |
 | STEINS;GATE RE:BOOT | `01008BC024FDE000` | 1.0.4 (v196608) |
 | Steven Universe: Save the Light | `010008C00B2F2000` | 1.0.2 (v131072) |
 | Steven Universe: Unleash the Light | `0100599012F08000` | 4.0.2 (v131072) |

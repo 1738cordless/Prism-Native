@@ -3,9 +3,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/1738cordless/Prism-Native/releases"><img src="https://img.shields.io/badge/release-v0.4.12-1892DD?style=flat-square" alt="Release v0.4.12" /></a>
+  <a href="https://github.com/1738cordless/Prism-Native/releases"><img src="https://img.shields.io/badge/release-v0.4.13-1892DD?style=flat-square" alt="Release v0.4.13" /></a>
   <img src="https://img.shields.io/badge/Android-12%2B%20(arm64--v8a)-2B2E35?style=flat-square" alt="Android 12+ arm64-v8a" />
-  <a href="SUPPORTED_GAMES.md"><img src="https://img.shields.io/badge/supported%20games-317%20(264%20S1%20%2B%2053%20S2)-00A89D?style=flat-square" alt="Supported Games" /></a>
+  <a href="SUPPORTED_GAMES.md"><img src="https://img.shields.io/badge/supported%20games-318%20(265%20S1%20%2B%2053%20S2)-00A89D?style=flat-square" alt="Supported Games" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-4A5568?style=flat-square" alt="License GPL-3.0-or-later" /></a>
 </p>
 
@@ -33,11 +33,11 @@ Prism Native combines the unified Switch 1 host, on-device packer, ZeroFG frame 
 
 ## Highlights
 
-- **Unified Switch 1 &amp; Switch 2 Runtime** — Ships profiles for **264 Switch titles** on `libnxhost.so` and **53 Switch 2 titles** on a single bundled `libnxhost_s2.so` host (with `LayerService` on-demand shader translation for titles without static shader maps).
+- **Unified Switch 1 &amp; Switch 2 Runtime** — Ships profiles for **265 Switch titles** on `libnxhost.so` and **53 Switch 2 titles** on a single bundled `libnxhost_s2.so` host (with `LayerService` on-demand shader translation for titles without static shader maps).
 - **Separate Gen 1 &amp; Gen 2 Library Folders** — First-run setup and **Settings › Library › Folders** keep **Gen 1 Games** (`01…` original console backups) and **Gen 2 Games** (`04…` next-gen backups) in separate configurable folders by default, alongside optional Updates &amp; DLC, Build, Saves, and Frontend folders.
 - **Controller-First Console Home UI** — Square cover carousel with smooth marquee titles, 6-column All Software grid, Supported Software catalog with per-platform filtering and full gamepad navigation, Dark / Light / OLED / Game Art themes, original redesigned icons (**Prism Online**, News, Supported Software, Build Queue, Controllers, Settings, Sleep), minimal synthesized UI sounds, **M PLUS 2** typography, and full Switch button layout support.
 - **Frame Generation &amp; GPU Drivers** — Built-in **ZeroFG 1.3.0** (works out of the box), **Lossless Scaling (LSFG)**, FidelityFX FSR upscaling, custom Turnip GPU driver loading (`libadrenotools`), and per-game Switch 2 display mode / render scale options.
-- **On-Device Artwork Caching** — Automatically fetches and caches covers and wide 16:9 background banners locally for all **317 supported titles** with zero copyrighted box art committed in this repository.
+- **On-Device Artwork Caching** — Automatically fetches and caches covers and wide 16:9 background banners locally for all **318 supported titles** with zero copyrighted box art committed in this repository.
 - **Built-In GitHub Updater** — Configured for `1738cordless/Prism-Native` under **Settings › App › Updates**. Verifies package ID, signing certificate, and SHA-256 digest before installing updates seamlessly in-place.
 - **Dual-Screen Companions, amiibo &amp; Frontends** — Supports dual-screen handheld companions (such as AYN Thor), local amiibo `.bin` files, Atmosphere-format cheats &amp; mods, console firmware &amp; Mii profile avatars, and external frontends (iiSU, ES-DE, Cocoon).
 
@@ -51,18 +51,18 @@ Prism Native combines the unified Switch 1 host, on-device packer, ZeroFG frame 
 | **Switch 2 Dual-Engine Support** | Bundled `libnxhost_s2.so` + `libdmsh_xlate_s2.so` + `libdmspvopt.so` + `LayerService` on-demand shader compiler, `SW2` library badges, Switch 2 filters, per-game Switch 2 render settings, and separate Gen 1 / Gen 2 folder setup. |
 | **Peanuts Native 0.2.3 &amp; ZeroFG 1.3.0** | ZeroFG 1.3.0 frame generation, modular NVN replay refactor, Turnip `VkDriverId 18` detection, fullscreen companion display, collection save fixes, and improved controller/dialog focus handling. |
 | **Polar Engine Fixes &amp; Profiles** | Five Hagi guest Vulkan SPIR-V patchers, Galaxy 1/2 audio watchdog &amp; Vulkan 1.1 floor, primitive restart index rewrite, and 39 additional 64-bit Switch 1 profiles (221 → 260). |
-| **Profile Editor &amp; Catalog Art** | Clean User Profile editor (72 solid colors + console firmware icons + custom Miis, no bundled copyrighted images) and `CatalogArt` disk-cached runtime artwork for all 317 supported titles. |
+| **Profile Editor &amp; Catalog Art** | Clean User Profile editor (72 solid colors + console firmware icons + custom Miis, no bundled copyrighted images) and `CatalogArt` disk-cached runtime artwork for all 318 supported titles. |
 | **In-App GitHub Updater** | Pre-configured for `1738cordless/Prism-Native` with package, certificate, and SHA-256 verification for in-place updates over prior builds (`dev.nxnative.android.onyx`). |
 
 ---
 
 ## Supported Games
 
-Prism Native ships verified profiles for **317 games** (**264 Switch** + **53 Switch 2**).
+Prism Native ships verified profiles for **318 games** (**265 Switch** + **53 Switch 2**).
 
 > **Switch 2 note:** Titles marked **Pre-mapped + On-demand** have pre-mapped shader lists plus on-demand fallback; titles marked **Live Shader Layer** compile shaders automatically in the background via `LayerService` during play and are still experimental on Android (many Switch 2 titles require 12 GB+ RAM).
 
-**Browse the dedicated tab:** **[`SUPPORTED_GAMES.md` — Full 317-Title Supported Games List](SUPPORTED_GAMES.md)**
+**Browse the dedicated tab:** **[`SUPPORTED_GAMES.md` — Full 318-Title Supported Games List](SUPPORTED_GAMES.md)**
 
 <details>
 <summary><strong>Switch 2 Supported Titles (53)</strong> â€” click to expand</summary>
@@ -126,7 +126,7 @@ Prism Native ships verified profiles for **317 games** (**264 Switch** + **53 Sw
 </details>
 
 <details>
-<summary><strong>Switch Supported Titles (264)</strong> â€” click to expand</summary>
+<summary><strong>Switch Supported Titles (265)</strong> â€” click to expand</summary>
 
 | Title | Title ID | Required Update |
 | :--- | :--- | :--- |
@@ -332,6 +332,7 @@ Prism Native ships verified profiles for **317 games** (**264 Switch** + **53 Sw
 | South Park: The Stick of Truth | `010095300B6A4000` | 1.01 (v65536) |
 | SPY×ANYA Operation Memories | `010089B01AB44000` | 1.0.1 (v65536) |
 | STAR OCEAN THE SECOND STORY R | `010065301A2E0000` | 1.1.0 (v196608) |
+| Stardew Valley | `0100E65002BB8000` | 1.6.15.13 (v1310720) |
 | STEINS;GATE RE:BOOT | `01008BC024FDE000` | 1.0.4 (v196608) |
 | Steven Universe: Save the Light | `010008C00B2F2000` | 1.0.2 (v131072) |
 | Steven Universe: Unleash the Light | `0100599012F08000` | 4.0.2 (v131072) |
