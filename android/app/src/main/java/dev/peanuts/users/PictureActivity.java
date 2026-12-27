@@ -288,10 +288,10 @@ public final class PictureActivity extends Activity {
         sideBg = OnyxTheme.style(this) == OnyxTheme.Style.OLED ? bg : dark ? 0xFF323232 : 0xFFF2F2F2;
         text = dark ? 0xFFF7F7F7 : 0xFF232323;
         quiet = dark ? 0xFFBFBFBF : 0xFF616161;
-        ink = dark ? 0xFF56E2D8 : 0xFF3150F0;
+        ink = OnyxTheme.focusInk(this);
         bar = ink;
-        frameCol = SwitchMotion.SWITCH_CYAN_BASE;
-        frameBright = SwitchMotion.SWITCH_CYAN_BRIGHT;
+        frameCol = OnyxTheme.focusBase(this);
+        frameBright = OnyxTheme.focusBright(this);
         fill = dark ? 0xFF3E3E3E : 0xFFFFFFFF;
         rule = dark ? 0xFFAEAEAE : 0xFF5E5E5E;
         hairline = dark ? 0xFF535353 : 0xFFD0D0D0;

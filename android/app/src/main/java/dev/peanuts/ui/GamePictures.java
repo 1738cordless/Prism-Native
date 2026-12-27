@@ -48,13 +48,15 @@ public final class GamePictures {
     private GamePictures() {}
 
     /** MainActivity's pickers (LibrarySettings.result) */
-    static final int REQ_COVER = 88, REQ_BANNER = 89;
-    private static final int COVER_PX = 512, BANNER_PX = 1920, MAX_BYTES = 40 << 20;
+    static final int REQ_COVER = 88, REQ_BANNER = 89, REQ_LOGO = 96;
+    private static final int COVER_PX = 512, BANNER_PX = 1920, LOGO_PX = 1024, MAX_BYTES = 40 << 20;
     private static final String TAG = "PeanutsPictures";
 
     private static File dir(Context c, String id) { return new File(new File(c.getFilesDir(), "peanuts-pictures"), id.toUpperCase(Locale.ROOT)); }
 
     static File banner(Context c, String id) { return new File(dir(c, id), "banner.jpg"); }
+
+    static File logo(Context c, String id) { return new File(dir(c, id), "logo.png"); }
 
     /** The game's own cover while one of the player's stands in for it */
     private static File gameCover(Context c, String id) { return new File(dir(c, id), "game-cover.png"); }
@@ -85,23 +87,61 @@ public final class GamePictures {
     /** "ES-DE" or "Cocoon" when the frontend's picture is the one shown, else null */
     private static String frontendOf(String m) { return m != null && m.startsWith(FRONTEND) ? m.split("\t", 3)[1] : null; }
 
-    /** The group at the top of Game options (GamePage): Cover and Banner, each opening its choice */
+    /** The Artwork group inside Game options (GamePage): Cover, Background, and Marquee logo with SteamGridDB picker & custom photo import. */
     static void rows(Activity a, LinearLayout body, String id, Runnable again) {
-        PUi.add(body, PUi.section(a, "Pictures"), body.getChildCount() == 0 ? 6 : 18);
+        PUi.add(body, PUi.section(a, "Artwork"), body.getChildCount() == 0 ? 6 : 18);
         LinearLayout card = PUi.add(body, PUi.listCard(a), 6);
+        String gameName = resolveGameName(a, id);
+        boolean hasKey = !PeanutsPrefs.steamGridDbKey(a).isEmpty();
+        String sgNote = hasKey ? "SteamGridDB or device photo" : "Device photo (add SteamGridDB key to scrape)";
+
         String cf = frontendOf(mark(from(a, id, "cover"))), bf = frontendOf(mark(from(a, id, "banner")));
-        PUi.Setting cover = new PUi.Setting(a, "", "Cover", Haptics.on(Haptics.Word.TICK, v -> coverChoice(a, id, again)))
-                .value(cf != null ? "From " + cf : ownCover(a, id) ? "Your picture" : "From the game").chevron(a);
+        PUi.Setting cover = new PUi.Setting(a, "", "Cover art", Haptics.on(Haptics.Word.TICK, v ->
+                ArtworkPickerDialog.open(a, id, gameName, ArtworkPickerDialog.Kind.COVER,
+                        () -> pick(a, id, REQ_COVER),
+                        ownCover(a, id) ? () -> work(a, again, () -> fromGame(a, id), null) : null,
+                        again)))
+                .value(cf != null ? "From " + cf : ownCover(a, id) ? "Custom cover" : "Automatic · " + sgNote).chevron(a);
         look(cover.view, "picture");
         card.addView(cover.view);
-        String where = ", behind both screens in Game art";
-        PUi.Setting banner = new PUi.Setting(a, "", "Banner", Haptics.on(Haptics.Word.TICK, v -> bannerChoice(a, id, again)))
-                .value(!banner(a, id).isFile() ? "None" : (bf != null ? "From " + bf : "Your picture") + where).chevron(a);
-        look(banner.view, "screen_landscape");
-        card.addView(banner.view);
-        PUi.add(body, PUi.small(a, PeanutsPrefs.mediaDirs(a).isEmpty()
-                ? "Pictures from this device. They stay in the app and only change how the game is shown. Settings › Library › Add folder › Frontend pictures takes them from ES-DE or Cocoon."
-                : "Your frontend's pictures come first. A picture you choose here stays until you fetch from the frontend again."), 6);
+
+        PUi.Setting bannerRow = new PUi.Setting(a, "", "Background art", Haptics.on(Haptics.Word.TICK, v ->
+                ArtworkPickerDialog.open(a, id, gameName, ArtworkPickerDialog.Kind.HERO,
+                        () -> pick(a, id, REQ_BANNER),
+                        banner(a, id).isFile() ? () -> work(a, again, () -> {
+                            Files.deleteIfExists(banner(a, id).toPath());
+                            mark(from(a, id, "banner"), null);
+                            BottomShowcaseView.clearMemoryCaches();
+                            GameArt.pictureChanged(id);
+                        }, null) : null,
+                        again)))
+                .value(!banner(a, id).isFile() ? "Automatic · " + sgNote : (bf != null ? "From " + bf : "Custom background")).chevron(a);
+        look(bannerRow.view, "screen_landscape");
+        card.addView(bannerRow.view);
+
+        PUi.Setting logoRow = new PUi.Setting(a, "", "Marquee logo", Haptics.on(Haptics.Word.TICK, v ->
+                ArtworkPickerDialog.open(a, id, gameName, ArtworkPickerDialog.Kind.LOGO,
+                        () -> pick(a, id, REQ_LOGO),
+                        logo(a, id).isFile() ? () -> work(a, again, () -> {
+                            Files.deleteIfExists(logo(a, id).toPath());
+                            BottomShowcaseView.clearMemoryCaches();
+                        }, null) : null,
+                        again)))
+                .value(logo(a, id).isFile() ? "Custom logo" : "Automatic · " + sgNote).chevron(a);
+        look(logoRow.view, "star");
+        card.addView(logoRow.view);
+
+        PUi.add(body, PUi.small(a, hasKey
+                ? "Browse SteamGridDB covers, textless backgrounds, and transparent logos or choose your own photos from this device."
+                : "Choose your own photos from this device, or add a free SteamGridDB API key in Settings › Appearance › Artwork & Scraper to browse & scrape artwork."), 6);
+    }
+
+    private static String resolveGameName(Context c, String id) {
+        if (id == null) return "";
+        for (LibraryScanner.Title x : Library.titlesNow()) {
+            if (x.titleId != null && x.titleId.equalsIgnoreCase(id) && x.name != null && !x.name.isEmpty()) return x.name;
+        }
+        return PeanutsPrefs.buildFolderName(c, id);
     }
 
     /** A row in the game page's measures, with one of the app's icons (as CheatsPage's rows) */
@@ -245,9 +285,9 @@ public final class GamePictures {
         catch (android.content.ActivityNotFoundException e) { Toasts.makeText(a, "No app on this device can pick a picture.", Toast.LENGTH_LONG).show(); }
     }
 
-    /** MainActivity.onActivityResult through LibrarySettings.result: the picked picture becomes the game's cover or banner */
+    /** MainActivity.onActivityResult through LibrarySettings.result: the picked picture becomes the game's cover, background, or marquee logo */
     static boolean result(Activity a, int request, int result, Intent data) {
-        if (request != REQ_COVER && request != REQ_BANNER) return false;
+        if (request != REQ_COVER && request != REQ_BANNER && request != REQ_LOGO) return false;
         Uri uri = result == Activity.RESULT_OK && data != null ? data.getData() : null;
         String id = pending != null ? pending : PeanutsPrefs.pictureFor(a);
         Runnable again = pendingAgain;
@@ -257,11 +297,50 @@ public final class GamePictures {
         work(a, again, () -> {
             try (InputStream in = a.getContentResolver().openInputStream(uri)) {
                 if (in == null) throw new IOException("no stream");
-                if (request == REQ_COVER) setCover(a, id, in); else setBanner(a, id, in);
-                mark(from(a, id, request == REQ_COVER ? "cover" : "banner"), "own");   // the player's own: the frontend's no longer replaces it
+                if (request == REQ_COVER) {
+                    setCover(a, id, in);
+                    mark(from(a, id, "cover"), "own");
+                } else if (request == REQ_BANNER) {
+                    setBanner(a, id, in);
+                    mark(from(a, id, "banner"), "own");
+                    BottomShowcaseView.clearMemoryCaches();
+                } else {
+                    setLogo(a, id, in);
+                    BottomShowcaseView.clearMemoryCaches();
+                }
             }
         }, "That file is not a picture this phone can read.");
         return true;
+    }
+
+    static void applyCoverBytes(Context c, String id, byte[] raw) throws IOException {
+        try (InputStream in = new java.io.ByteArrayInputStream(raw)) {
+            setCover(c, id, in);
+            mark(from(c, id, "cover"), "own");
+        }
+    }
+
+    static void applyBannerBytes(Context c, String id, byte[] raw) throws IOException {
+        try (InputStream in = new java.io.ByteArrayInputStream(raw)) {
+            setBanner(c, id, in);
+            mark(from(c, id, "banner"), "own");
+        }
+    }
+
+    static boolean applyLogoBytes(Context c, String id, byte[] raw) {
+        try (InputStream in = new java.io.ByteArrayInputStream(raw)) {
+            setLogo(c, id, in);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    static void setLogo(Context c, String id, InputStream in) throws IOException {
+        Bitmap b = decode(in, LOGO_PX, true);
+        File f = logo(c, id);
+        f.getParentFile().mkdirs();
+        write(b, Bitmap.CompressFormat.PNG, f);
     }
 
     private interface Job { void run() throws IOException; }

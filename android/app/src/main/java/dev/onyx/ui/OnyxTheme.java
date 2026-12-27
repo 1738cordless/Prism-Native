@@ -280,6 +280,37 @@ public final class OnyxTheme {
     public static boolean clock24Hour(Context c) { return prefs(c).getBoolean("clock_24h", false); }
     public static void clock24Hour(Context c, boolean on) { prefs(c).edit().putBoolean("clock_24h", on).apply(); }
 
+    /** Breathing focus outline base color app-wide — follows the user's selected Accent color. */
+    public static int focusBase(Context c) {
+        if (c == null) return SwitchMotion.SWITCH_CYAN_BASE;
+        Accent a = accent(c);
+        if (a == Accent.CYAN) return SwitchMotion.SWITCH_CYAN_BASE;
+        if (a == Accent.MONOCHROME) return dark(c) ? 0xFFD0D5DE : 0xFF282C34;
+        return accentColor(c);
+    }
+
+    /** Breathing focus outline bright highlight peak — smoothly derived from the user's selected Accent color. */
+    public static int focusBright(Context c) {
+        if (c == null) return SwitchMotion.SWITCH_CYAN_BRIGHT;
+        Accent a = accent(c);
+        if (a == Accent.CYAN) return SwitchMotion.SWITCH_CYAN_BRIGHT;
+        if (a == Accent.MONOCHROME) return dark(c) ? 0xFFFFFFFF : 0xFF646C7A;
+        int base = accentColor(c);
+        int r = Math.min(255, Math.round(android.graphics.Color.red(base) + (255 - android.graphics.Color.red(base)) * 0.44f));
+        int g = Math.min(255, Math.round(android.graphics.Color.green(base) + (255 - android.graphics.Color.green(base)) * 0.44f));
+        int b = Math.min(255, Math.round(android.graphics.Color.blue(base) + (255 - android.graphics.Color.blue(base)) * 0.44f));
+        return android.graphics.Color.rgb(r, g, b);
+    }
+
+    /** Active sidebar bar & selected text ink app-wide — follows the user's selected Accent color. */
+    public static int focusInk(Context c) {
+        if (c == null) return 0xFF56E2D8;
+        Accent a = accent(c);
+        boolean d = dark(c);
+        if (a == Accent.CYAN) return d ? 0xFF56E2D8 : 0xFF3150F0;
+        return accentColor(c);
+    }
+
     public static boolean dark(Context c) {
         Mode m = mode(c);
         if (m == Mode.DARK) return true;

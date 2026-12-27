@@ -160,9 +160,17 @@ public final class UpdatePage extends Activity {
         root.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         View back = PUi.back(this, v -> finish());
         if (notesOnly) back.setFocusedByDefault(true);   // else a controller starts on the first text and the page has scrolled to it
-        LinearLayout header = PUi.header(this, back, notesOnly ? "Changelog" : "Update", notesOnly ? "Prism Native " + BuildConfig.VERSION_NAME : null, null);
+        LinearLayout header = PUi.header(this, back, notesOnly ? "Changelog" : "System Update", notesOnly ? "Prism Native " + BuildConfig.VERSION_NAME : "Prism Native " + BuildConfig.VERSION_NAME, null);
         TextView whats = PUi.section(this, "What's new");
+        whats.setTypeface(android.graphics.Typeface.create(dev.onyx.ui.OnyxTheme.switchFont(this), android.graphics.Typeface.BOLD));
+        whats.setTextColor(dev.onyx.ui.OnyxTheme.focusInk(this));
+        boolean uDark = dev.onyx.ui.OnyxTheme.dark(this);
+        android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
+        cardBg.setColor(uDark ? 0xFF383838 : 0xFFFFFFFF);
+        cardBg.setCornerRadius(PUi.dp(this, 6));
+        cardBg.setStroke(Math.max(1, PUi.dp(this, 1)), uDark ? 0xFF535353 : 0xFFD0D0D0);
         notes = PUi.card(this);
+        notes.setBackground(cardBg);
         int p = PUi.dp(this, 10);
         notes.setPadding(p, p, p, p);
         state = new LinearLayout(this);

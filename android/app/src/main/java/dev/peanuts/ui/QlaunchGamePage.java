@@ -114,10 +114,10 @@ final class QlaunchGamePage {
         this.sideBg = OnyxTheme.style(a) == OnyxTheme.Style.OLED ? bg : dark ? 0xFF323232 : 0xFFF2F2F2;
         this.text = dark ? 0xFFF7F7F7 : 0xFF232323;
         this.quiet = dark ? 0xFFBFBFBF : 0xFF616161;
-        this.ink = dark ? 0xFF56E2D8 : 0xFF3150F0;
+        this.ink = OnyxTheme.focusInk(a);
         this.bar = ink;
-        this.frame = SwitchMotion.SWITCH_CYAN_BASE;
-        this.frameBright = SwitchMotion.SWITCH_CYAN_BRIGHT;
+        this.frame = OnyxTheme.focusBase(a);
+        this.frameBright = OnyxTheme.focusBright(a);
         this.fill = dark ? 0xFF3E3E3E : 0xFFFFFFFF;
         this.rule = dark ? 0xFFAEAEAE : 0xFF5E5E5E;
         this.hairline = dark ? 0xFF535353 : 0xFFD0D0D0;

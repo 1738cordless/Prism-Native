@@ -237,7 +237,7 @@ public final class QlaunchAllSoftware {
             entries.add(QlaunchMenu.Entry.choice("Build Needed (" + bCnt + ")", "",
                     activeCustomGroup.isEmpty() && cb.activeTab == TAB_BUILD,
                     () -> { activeCustomGroup = ""; if (cb.onTabChange != null) cb.onTabChange.accept(TAB_BUILD); }));
-            entries.add(QlaunchMenu.Entry.choice("Switch 2 (" + sw2Cnt + ")", "",
+            entries.add(QlaunchMenu.Entry.choice("Gen 2 (" + sw2Cnt + ")", "",
                     activeCustomGroup.isEmpty() && cb.activeTab == TAB_SWITCH2,
                     () -> { activeCustomGroup = ""; if (cb.onTabChange != null) cb.onTabChange.accept(TAB_SWITCH2); }));
             entries.add(QlaunchMenu.Entry.choice("Not Supported Yet (" + uCnt + ")", "",
@@ -343,7 +343,7 @@ public final class QlaunchAllSoftware {
         // Right-aligned live sort & filter caption inside scroll (matches "By Time Last Played" in Switch video!)
         String groupPrefix = cb.activeTab == TAB_READY ? "Ready to Play · "
                 : cb.activeTab == TAB_BUILD ? "Build Needed · "
-                : cb.activeTab == TAB_SWITCH2 ? "Switch 2 · "
+                : cb.activeTab == TAB_SWITCH2 ? "Gen 2 · "
                 : cb.activeTab == TAB_UNSUPPORTED ? "Not Supported Yet · "
                 : "";
         String searchSuffix = cb.findQuery.isEmpty() ? "" : " · \"" + cb.findQuery + "\"";
@@ -616,7 +616,7 @@ public final class QlaunchAllSoftware {
                 currentOptions[0] = null;
                 QlaunchHome.setActiveOptionsAction(null);
                 dev.peanuts.ui.BottomScreen.hoverContext(a, "Supported Software Catalog",
-                        "Browse all Switch 1 and Switch 2 titles supported by Prism Native.", "eshop");
+                        "Browse all Gen 1 and Gen 2 titles supported by Prism Native.", "eshop");
                 OnyxSounds.playNav(a);
                 Haptics.play(v, Haptics.Word.TICK);
                 smoothScrollY.accept(Math.max(0, gridBox.getHeight() - scroll.getHeight()));

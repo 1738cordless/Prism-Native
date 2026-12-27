@@ -11,6 +11,7 @@ import java.util.Set;
 public final class AppScreens {
     static final String STATE = "dev.peanuts.APP_PAGE";
     private static final Set<String> PAGES = Set.of("dev.peanuts.CatalogActivity", DriverActivity.class.getName(), ThemePage.class.getName(), UpdatePage.class.getName(), GameCatalogPage.class.getName(),
+            "dev.peanuts.users.UserProfileActivity", "dev.peanuts.users.PictureActivity",
             "dev.nxnative.android.ReadinessActivity", "dev.nxnative.android.SelftestActivity",
             "dev.nxnative.android.TouchPage", "dev.nxnative.android.TouchEditor");
 

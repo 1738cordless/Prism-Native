@@ -198,9 +198,10 @@ public final class SwitchMotion {
         public FocusOverlay(Context ctx, int cyanBase, int cyanBright) {
             super(ctx);
             for (int i = 0; i < MAX_GHOSTS; i++) ghosts[i] = new Slot();
-            boolean isDefaultCyan = Color.blue(cyanBase) > 150 && Color.green(cyanBase) > 130 && Color.red(cyanBase) < 70;
-            this.baseColor = isDefaultCyan ? SWITCH_CYAN_BASE : cyanBase;
-            this.brightColor = isDefaultCyan ? SWITCH_CYAN_BRIGHT : cyanBright;
+            boolean isDefaultCyan = cyanBase == SWITCH_CYAN_BASE
+                    || (Color.blue(cyanBase) > 150 && Color.green(cyanBase) > 130 && Color.red(cyanBase) < 70);
+            this.baseColor = isDefaultCyan ? OnyxTheme.focusBase(ctx) : cyanBase;
+            this.brightColor = isDefaultCyan ? OnyxTheme.focusBright(ctx) : cyanBright;
             float d = ctx.getResources().getDisplayMetrics().density;
             // Pixel-measured from 1920x1080 Switch Horizon OS capture:
             // ~6px crisp cyan stroke (~2.9dp), ~4.5px solid white inner moat (~2.3dp), ~3.5px soft outer bloom (~1.8dp)

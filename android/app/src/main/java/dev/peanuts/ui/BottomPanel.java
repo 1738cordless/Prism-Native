@@ -78,10 +78,8 @@ public final class BottomPanel extends Presentation {
     // showcase page (Home / All Software / Supported hovered game)
     private BottomShowcaseView showcase;
 
-    // logo / standby / Home dock context page
-    private LinearLayout logoBrandBox, logoContextBox;
-    private TextView logoCtxTitle, logoCtxSubtitle;
-    private BottomScreen.HoverContext shownCtx;
+    // 3D rotating Split Dual Prism standby / dock-hover page (tinted in user's accent color)
+    private Prism3DView prism3d;
 
     // classic grid card page
     private LinearLayout cardBox;
@@ -224,6 +222,7 @@ public final class BottomPanel extends Presentation {
     @Override protected void onStop() {
         if (bg != null) bg.setRunning(false);
         if (start != null) start.setAnimating(false);
+        if (prism3d != null) prism3d.setAnimating(false);
         if (showcase != null) showcase.stopAnimations();
         super.onStop();
     }
@@ -233,6 +232,7 @@ public final class BottomPanel extends Presentation {
         if (on) Ambient.poke(android.os.SystemClock.uptimeMillis());
         if (bg != null) bg.setRunning(on && bg.getVisibility() == View.VISIBLE);
         if (start != null) start.setAnimating(on && page == LAUNCH);
+        if (prism3d != null) prism3d.setAnimating(on && page == LOGO);
     }
 
     void dim(boolean on) {
@@ -290,15 +290,16 @@ public final class BottomPanel extends Presentation {
         stage.removeAllViews();
         start = new StartView(c);
         showcase = new BottomShowcaseView(c, pal);
+        prism3d = new Prism3DView(c, pal);
 
         pages = new View[] {
-                page(logoPage()),
+                prism3d,
                 page(cardPage()),
                 buildPage(),
                 start,
                 explainPage(),
                 crackedPage(),
-                page(viewPage()),
+                topPage(viewPage()),
                 showcase
         };
         for (View v : pages) {
@@ -343,81 +344,29 @@ public final class BottomPanel extends Presentation {
         return s;
     }
 
+    /** Top-aligned scrollable container for tall custom bottom views (e.g. UsersProfile/Saves) so they never crop off the top/bottom. */
+    private View topPage(View column) {
+        Context c = getContext();
+        ScrollView s = new ScrollView(c);
+        s.setFillViewport(true);
+        s.setVerticalScrollBarEnabled(false);
+        s.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        FrameLayout f = new FrameLayout(c);
+        int pad = PUi.dp(c, wide ? 22 : 16);
+        f.setPadding(pad, pad, pad, pad);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        f.addView(new MaxWidth(c, PUi.dp(c, wide ? 880 : 560), column), lp);
+        s.addView(f, fill());
+        return s;
+    }
+
     /** Authentic Switch bottom footer bar: crisp 1 dp rule, Pro Controller glyph, monochrome (X) Settings prompt. */
     private View settingsBar(Context c) {
         hintPromptWrap = PUi.row(c);
         hintPromptWrap.setGravity(Gravity.CENTER_VERTICAL);
         int edgePx = PUi.dp(c, wide ? 24 : 16);
         return pal.buildFooter(c, OnyxTheme.APP_NAME, hintPromptWrap, edgePx);
-    }
-
-    /** Switch Native standby / Home dock-focus context page (Split Dual Prism emblem, M PLUS 2, cyan accent bar). */
-    private View logoPage() {
-        Context c = getContext();
-        FrameLayout box = new FrameLayout(c);
-
-        // 1. Default Standby branding (upright Split Dual Prism emblem, M PLUS 2 name, crisp version pill)
-        logoBrandBox = column(c);
-        logoBrandBox.setGravity(Gravity.CENTER_HORIZONTAL);
-        logoBrandBox.addView(pal.prismBadge(c, wide ? 92 : 76));
-
-        TextView title = pal.text(c, OnyxTheme.APP_NAME, wide ? 24 : 21, pal.ink, true);
-        title.setGravity(Gravity.CENTER);
-        PUi.add(logoBrandBox, title, 16, PUi.wrap());
-
-        String verStr = BuildConfig.VERSION_NAME != null && !BuildConfig.VERSION_NAME.isEmpty()
-                ? "v" + BuildConfig.VERSION_NAME
-                : (BuildConfig.NX_PEANUTS_ID != null ? BuildConfig.NX_PEANUTS_ID : "");
-        if (!verStr.isEmpty()) {
-            TextView ver = pal.text(c, verStr, 12.5f, pal.ink2, false);
-            ver.setGravity(Gravity.CENTER);
-            ver.setPadding(PUi.dp(c, 12), PUi.dp(c, 4), PUi.dp(c, 12), PUi.dp(c, 4));
-            ver.setBackground(pal.panelSurface(c, 999));
-            PUi.add(logoBrandBox, ver, 8, PUi.wrap());
-        }
-        box.addView(logoBrandBox, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-
-        // 2. Focused Home non-game destination panel (All Software, Dock icons, User avatars)
-        logoContextBox = column(c);
-        logoContextBox.setBackground(pal.panelSurface(c, 6));
-        int cp = PUi.dp(c, wide ? 24 : 20);
-        logoContextBox.setPadding(cp, cp, cp, cp);
-        logoContextBox.setVisibility(View.GONE);
-
-        LinearLayout eyebrowRow = PUi.row(c);
-        eyebrowRow.setGravity(Gravity.CENTER_VERTICAL);
-        eyebrowRow.addView(pal.prismMark(c, 22));
-        TextView eyebrow = pal.text(c, OnyxTheme.APP_NAME, 12.5f, pal.ink2, false);
-        LinearLayout.LayoutParams elp = PUi.wrap();
-        elp.setMarginStart(PUi.dp(c, 8));
-        eyebrowRow.addView(eyebrow, elp);
-        logoContextBox.addView(eyebrowRow, PUi.fill());
-
-        PUi.add(logoContextBox, pal.rule(c, false), 12);
-
-        LinearLayout titleRow = PUi.row(c);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        View bar = pal.accentBar(c, 26);
-        LinearLayout.LayoutParams blp = (LinearLayout.LayoutParams) bar.getLayoutParams();
-        blp.setMarginEnd(PUi.dp(c, 12));
-        titleRow.addView(bar, blp);
-
-        logoCtxTitle = pal.text(c, "", wide ? 22 : 20, pal.ink, true);
-        logoCtxTitle.setMaxLines(2);
-        logoCtxTitle.setEllipsize(TextUtils.TruncateAt.END);
-        titleRow.addView(logoCtxTitle, PUi.weight());
-        PUi.add(logoContextBox, titleRow, 14);
-
-        logoCtxSubtitle = pal.text(c, "", 14.5f, pal.ink2, false);
-        logoCtxSubtitle.setLineSpacing(0f, 1.35f);
-        logoCtxSubtitle.setMaxLines(4);
-        logoCtxSubtitle.setEllipsize(TextUtils.TruncateAt.END);
-        PUi.add(logoContextBox, logoCtxSubtitle, 10);
-
-        box.addView(logoContextBox, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        return box;
     }
 
     /** Classic Grid game card page, restyled to match Switch Native palette, M PLUS 2, and monochrome icons. */
@@ -962,46 +911,11 @@ public final class BottomPanel extends Presentation {
         if (showcase != null) showcase.updateBuildProgress(titleId, percent);
     }
 
-    /** Switch standby / non-game Home focus context (All Software button, dock icons, user avatars). */
+    /** Standby / dock-focus state: clean full-screen 3D rotating Split Dual Prism in the user's selected Accent color. */
     void showLogo(boolean onHome, BottomScreen.HoverContext ctx) {
-        setHint(onHome);
-        bindLogoContext(ctx);
+        setHint(false);
         switchTo(LOGO);
-    }
-
-    private void bindLogoContext(BottomScreen.HoverContext ctx) {
-        if (logoBrandBox == null || logoContextBox == null) return;
-        boolean hasCtx = ctx != null && ctx.title != null && !ctx.title.isEmpty();
-        boolean changed = (hasCtx != (shownCtx != null && shownCtx.title != null && !shownCtx.title.isEmpty()))
-                || (hasCtx && shownCtx != null && !ctx.title.equals(shownCtx.title));
-        shownCtx = hasCtx ? ctx : null;
-
-        View show = hasCtx ? logoContextBox : logoBrandBox;
-        View hide = hasCtx ? logoBrandBox : logoContextBox;
-
-        if (hasCtx) {
-            logoCtxTitle.setText(ctx.title);
-            logoCtxSubtitle.setText(ctx.subtitle == null ? "" : ctx.subtitle);
-            logoCtxSubtitle.setVisibility(ctx.subtitle == null || ctx.subtitle.isEmpty() ? View.GONE : View.VISIBLE);
-        }
-
-        boolean animate = changed && page == LOGO && Motion.on() && stage != null && stage.isShown();
-        show.animate().cancel();
-        hide.animate().cancel();
-        if (!animate) {
-            hide.setVisibility(View.GONE);
-            hide.setAlpha(1f);
-            show.setVisibility(View.VISIBLE);
-            show.setAlpha(1f);
-            show.setTranslationY(0f);
-            return;
-        }
-        hide.setVisibility(View.GONE);
-        hide.setAlpha(1f);
-        show.setVisibility(View.VISIBLE);
-        show.setAlpha(0f);
-        show.setTranslationY(PUi.dp(getContext(), 6));
-        show.animate().alpha(1f).translationY(0f).setDuration(Motion.FOCUS).setInterpolator(Motion.OUT).start();
+        if (prism3d != null) prism3d.setAnimating(active);
     }
 
     void showCard(BottomScreen.Card k) {
@@ -1259,6 +1173,8 @@ public final class BottomPanel extends Presentation {
         if (pages == null || next == page) return;
         if (next != CRACKED) Cracked.unlisten(crUpdate);
         if (page == SHOWCASE && next != SHOWCASE && showcase != null) showcase.stopAnimations();
+        if (page == LOGO && next != LOGO && prism3d != null) prism3d.setAnimating(false);
+        if (next == LOGO && prism3d != null) prism3d.setAnimating(active);
         View in = pages[next];
         View out = page >= 0 ? pages[page] : null;
         if (page == LAUNCH && next != LAUNCH) start.setAnimating(false);

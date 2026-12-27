@@ -54,23 +54,62 @@ public final class LaunchArt {
     private LaunchArt() {}
 
     private static final String TAG = "LaunchArt";
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.7";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.8";
     private static final String SGDB_API = "https://www.steamgriddb.com/api/v2";
     private static final long RETRY_PARTIAL_MS = 15L * 60L * 1000L;
     private static final long RETRY_COMPLETE_MS = 30L * 24L * 3600L * 1000L;
-    private static final int TIMEOUT_MS = 7500;
+    private static final int TIMEOUT_MS = 4800;
     private static final int MAX_BYTES = 14 << 20;
     private static final int MAX_HERO_W = 1920;
     private static final int MAX_LOGO_W = 1024;
     private static final int MAX_LOGO_H = 512;
 
     private static final ConcurrentHashMap<String, List<Callback>> IN_FLIGHT = new ConcurrentHashMap<>();
-    private static final ExecutorService IO = Executors.newFixedThreadPool(4, r -> {
+    private static final ConcurrentHashMap<String, Integer> SGDB_ID_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Integer> STEAM_ID_CACHE = new ConcurrentHashMap<>();
+    private static final ExecutorService IO = Executors.newFixedThreadPool(6, r -> {
         Thread t = new Thread(r, "prism-launch-art");
         t.setDaemon(true);
         t.setPriority(Thread.MIN_PRIORITY + 2);
         return t;
     });
+
+    /** Public gallery entry for the per-game SteamGridDB Artwork Picker dialog. */
+    public static final class SgdbItem {
+        public final String thumbUrl, fullUrl;
+        SgdbItem(String thumbUrl, String fullUrl) { this.thumbUrl = thumbUrl; this.fullUrl = fullUrl; }
+    }
+
+    public static byte[] downloadPublic(String url) { return download(url); }
+
+    /** Fetches browsable SteamGridDB thumbnail + full URLs ("grids", "heroes", or "logos") for a game title. */
+    public static List<SgdbItem> searchSteamGridDbGallery(String gameName, String kind, String apiKey) {
+        if (gameName == null || gameName.trim().isEmpty() || apiKey == null || apiKey.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> variants = searchVariants(cleanName(gameName));
+        Integer gid = findSteamGridDbGameId(variants, apiKey.trim());
+        if (gid == null) return Collections.emptyList();
+        List<SgdbItem> out = new ArrayList<>();
+        try {
+            String extra = "grids".equals(kind) ? "&dimensions=512x512,1024x1024,600x900" : "";
+            String url = SGDB_API + "/" + kind + "/game/" + gid + "?types=static&nsfw=false&humor=false" + extra;
+            byte[] raw = downloadWithBearer(url, apiKey.trim());
+            if (raw == null) return out;
+            JSONObject root = new JSONObject(new String(raw, StandardCharsets.UTF_8));
+            if (!root.optBoolean("success", false)) return out;
+            JSONArray data = root.optJSONArray("data");
+            if (data == null) return out;
+            for (int i = 0; i < Math.min(24, data.length()); i++) {
+                JSONObject it = data.optJSONObject(i);
+                if (it == null) continue;
+                String full = it.optString("url", "");
+                String thumb = it.optString("thumb", full);
+                if (!full.isEmpty()) out.add(new SgdbItem(thumb.isEmpty() ? full : thumb, full));
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
 
     private static final Pattern LB_CARD_RE = Pattern.compile(
             "<a[^>]+href=\"/games/details/(\\d+)(?:-[^\"]*)?\"[^>]*>([\\s\\S]*?)</a>",
@@ -101,6 +140,8 @@ public final class LaunchArt {
 
     public static File logoFile(Context c, String titleId) {
         if (titleId == null || titleId.isEmpty()) return null;
+        File custom = GamePictures.logo(c, titleId);
+        if (custom != null && custom.isFile()) return custom;
         return new File(dir(c, titleId), "logo_v5.png");
     }
 
@@ -406,7 +447,10 @@ public final class LaunchArt {
     // ---- SteamGridDB API v2 (optional user API key) ----
 
     private static Integer findSteamGridDbGameId(List<String> variants, String apiKey) {
-        for (int vi = 0; vi < Math.min(2, variants.size()); vi++) {
+        String cacheKey = variants.isEmpty() ? "" : norm(variants.get(0));
+        Integer cached = SGDB_ID_CACHE.get(cacheKey);
+        if (cached != null) return cached > 0 ? cached : null;
+        for (int vi = 0; vi < Math.min(3, variants.size()); vi++) {
             String q = variants.get(vi);
             try {
                 byte[] raw = downloadWithBearer(SGDB_API + "/search/autocomplete/" + encodePathSegment(q), apiKey);
@@ -427,7 +471,10 @@ public final class LaunchArt {
                     if (item.optBoolean("verified", false)) sc += 5;
                     if (sc > bestScore) { bestScore = sc; bestId = id; }
                 }
-                if (bestScore >= 72 && bestId > 0) return bestId;
+                if (bestScore >= 72 && bestId > 0) {
+                    if (!cacheKey.isEmpty()) SGDB_ID_CACHE.put(cacheKey, bestId);
+                    return bestId;
+                }
             } catch (Throwable ignored) {}
         }
         return null;
@@ -617,6 +664,9 @@ public final class LaunchArt {
     // ---- Steam Store API ----
 
     private static Integer findSteamAppId(List<String> variants) {
+        String cacheKey = variants.isEmpty() ? "" : norm(variants.get(0));
+        Integer cached = STEAM_ID_CACHE.get(cacheKey);
+        if (cached != null) return cached > 0 ? cached : null;
         for (String q : variants) {
             try {
                 String url = "https://store.steampowered.com/api/storesearch/?term="
@@ -641,9 +691,13 @@ public final class LaunchArt {
                     if (low.contains("demo") && !norm(variants.get(0)).contains("demo")) sc -= 25;
                     if (sc > bestScore) { bestScore = sc; bestId = id; }
                 }
-                if (bestScore >= 76 && bestId > 0) return bestId;
+                if (bestScore >= 76 && bestId > 0) {
+                    if (!cacheKey.isEmpty()) STEAM_ID_CACHE.put(cacheKey, bestId);
+                    return bestId;
+                }
             } catch (Throwable ignored) {}
         }
+        if (!cacheKey.isEmpty()) STEAM_ID_CACHE.put(cacheKey, -1);
         return null;
     }
 
@@ -1011,13 +1065,16 @@ public final class LaunchArt {
     private static List<String> searchVariants(String name) {
         LinkedHashSet<String> set = new LinkedHashSet<>();
         set.add(name);
+        // Strip edition suffixes even when preceded by ": " or " - " (e.g. "Rayman Legends: Definitive Edition" -> "Rayman Legends")
         String stripped = name
-                .replaceAll("(?i)\\s*[-–—:+]?\\s*(Nintendo\\s+Switch(\\s+2)?\\s+Edition|Definitive\\s+Edition|Complete\\s+Edition|Special\\s+Edition|Ultimate\\s+Edition|Anniversary\\s+Edition|Game\\s+of\\s+the\\s+Year\\s+Edition|Collector'?s\\s+Edition|Deluxe\\s+Edition|Deluxe|Remastered|HD\\s+Remaster|HD|\\+\\s*Bowser'?s\\s+Fury|\\+\\s*Rabbids.*)\\b.*", "")
+                .replaceAll("(?i)[\\s:\\-–—+]*\\b(Nintendo\\s+Switch(\\s+2)?\\s+Edition|Definitive\\s+Edition|Complete\\s+Edition|Special\\s+Edition|Ultimate\\s+Edition|Anniversary\\s+Edition|Game\\s+of\\s+the\\s+Year\\s+Edition|Collector'?s\\s+Edition|Deluxe\\s+Edition|Deluxe|Remastered|HD\\s+Remaster|HD|\\+\\s*Bowser'?s\\s+Fury|\\+\\s*Rabbids.*)\\b.*", "")
                 .replaceAll("[:\\-–—+\\s]+$", "").trim();
         if (stripped.length() >= 3) set.add(stripped);
         int colon = stripped.indexOf(':');
         if (colon > 2) {
+            String mainPart = stripped.substring(0, colon).trim();
             String subPart = stripped.substring(colon + 1).trim();
+            if (mainPart.length() >= 4 && !mainPart.equalsIgnoreCase("the legend of zelda")) set.add(mainPart);
             if (subPart.length() >= 5) set.add(subPart);
         }
         return new ArrayList<>(set);

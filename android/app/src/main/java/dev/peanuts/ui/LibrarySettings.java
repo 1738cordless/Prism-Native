@@ -108,13 +108,11 @@ public final class LibrarySettings {
             refreshRows();
         });
         card.addView(motionRow.view);
-        // Sounds: the app's feedback sounds (Sounds), the same switch as the in-game menu's Menu sounds
-        soundsRow = new PUi.Setting(a, "", "Sounds", v -> {   // no emoji: its tile is Peanuts' "sound" icon (SettingsSections)
-            Sounds.on(a, !Sounds.on(a));
-            Haptics.refresh(a);
-            Haptics.play(v, Haptics.Word.CLICK);   // heard when it turns on, nothing when it turns off
-            refreshRows();
-        });
+        // Sounds: opens Prism Home UI Sounds manager (master On/Off toggle + per-slot custom audio import boxes)
+        soundsRow = new PUi.Setting(a, "", "Sounds", v -> {
+            dev.onyx.ui.OnyxSounds.playClick(a);
+            dev.onyx.ui.OnyxSounds.openSoundsManager(a, LibrarySettings::refreshRows);
+        }).chevron(a);
         card.addView(soundsRow.view);
         Popups.rows(a, card);   // the pop-ups over the game (SettingsSections puts the rows under App › Pop-ups)
         // Swap screens: only where there is a second display to swap with (dev.peanuts.Screens)
@@ -304,8 +302,13 @@ public final class LibrarySettings {
                 : "System: follows Android's touch feedback setting. Tap to turn the app's own haptics off.");
         if (motionRow != null) motionRow.value(PeanutsPrefs.motionReduced(a) ? "Reduced: fades and progress only. Tap to follow the system's animation setting again."
                 : "System: follows Android's animation setting. Tap for reduced motion (fades and progress only).");
-        if (soundsRow != null) soundsRow.value(Sounds.on(a) ? "On: soft sounds for each step, choice and Play. Silent when Android's touch sounds are off or the phone is on silent."
-                : "Off. Tap for soft sounds on each step, choice and Play, here and in the in-game menus.");
+        if (soundsRow != null) {
+            boolean uiOn = !dev.onyx.ui.OnyxTheme.muteUiSounds(a);
+            int customN = dev.onyx.ui.OnyxSounds.customCount(a);
+            soundsRow.value(uiOn
+                    ? (customN > 0 ? "On · " + customN + " custom sound" + (customN == 1 ? "" : "s") + " imported · Tap to customize" : "On · Tap to customize or import your own UI sounds")
+                    : "Off · Tap to enable UI sounds and import custom audio");
+        }
         if (smoothRow != null) {
             boolean on = dev.peanuts.smooth.Smooth.on(a);
             smoothRow.value(dev.peanuts.smooth.SmoothItems.rowLine(on, dev.peanuts.smooth.Smooth.picked(a)));
@@ -451,7 +454,8 @@ public final class LibrarySettings {
         if (KitImportUi.result(a, request, result, data)) return true;   // Use a kit file… (91)
         if (dev.peanuts.mods.CheatImportUi.result(a, request, result, data)) return true;   // Mods & Cheats' Add (83, 84 when it started the pick) and a source's Save as a ZIP (93)
         if (request == ThemePage.REQUEST) { if (result == Activity.RESULT_OK) ThemePage.recreate(a); return true; }   // a theme was chosen: Settings comes back in it (87)
-        if (GamePictures.result(a, request, result, data)) return true;   // Game options › Pictures: a game's cover or banner (88, 89)
+        if (GamePictures.result(a, request, result, data)) return true;   // Game options › Artwork: cover, background, marquee logo (88, 89, 96)
+        if (dev.onyx.ui.OnyxSounds.result(a, request, result, data)) return true;   // Settings › App › Sounds: custom UI sound audio picker (97)
         if (dev.nxnative.android.CheatsBridge.result(a, request, result, data)) return true;   // Game settings › Cheat files: a cheat file, a folder, an export (83 to 86)
         if (dev.peanuts.amiibo.AmiiboPage.result(a, request, result, data)) return true;   // the game page's amiibo Import (94, 95)
         dev.peanuts.folders.FolderKind kind = dev.peanuts.folders.FolderKinds.ofRequest(request);   // a game, update and DLC, build, frontend pictures or Frontend folder (LibraryFolders)

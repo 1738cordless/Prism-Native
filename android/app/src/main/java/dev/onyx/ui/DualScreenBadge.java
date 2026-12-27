@@ -109,7 +109,7 @@ public final class DualScreenBadge {
     /** Signature Switch 2 crimson accent pill ("Switch 2") for Software Options & Supported Software cards. */
     public static TextView s2Pill(Context c, Typeface font, float scale) {
         TextView tv = new TextView(c);
-        tv.setText("Switch 2");
+        tv.setText("Gen 2");
         tv.setTextSize(10.5f * scale);
         tv.setTextColor(0xFFFFFFFF);
         tv.setTypeface(font != null ? Typeface.create(font, Typeface.BOLD) : Typeface.DEFAULT_BOLD);
@@ -123,14 +123,14 @@ public final class DualScreenBadge {
         bg.setStroke(Math.max(1, PUi.dp(c, 1)), 0x44FFFFFF);
         bg.setCornerRadius(PUi.dp(c, 999));
         tv.setBackground(bg);
-        tv.setContentDescription("Switch 2 title");
+        tv.setContentDescription("Gen 2 title");
         return tv;
     }
 
     /** Crisp compact "SW2" crimson corner tag for Home and All Software game cover tiles. */
     public static TextView s2TileTag(Context c) {
         TextView tv = new TextView(c);
-        tv.setText("SW2");
+        tv.setText("GEN 2");
         tv.setTextSize(9.5f);
         tv.setTextColor(0xFFFFFFFF);
         tv.setTypeface(Typeface.create(Typeface.SANS_SERIF, 800, false));
@@ -143,7 +143,7 @@ public final class DualScreenBadge {
         bg.setStroke(Math.max(1, PUi.dp(c, 0.8f)), 0x55FFFFFF);
         bg.setCornerRadius(PUi.dp(c, 4f));
         tv.setBackground(bg);
-        tv.setContentDescription("Switch 2");
+        tv.setContentDescription("Gen 2");
         return tv;
     }
 }

@@ -889,7 +889,7 @@ public final class OnyxKeys {
         List<ProfileEntry> profiles = listFirmwareProfiles(a);
         String activeId = activeFirmwareProfileId(a);
 
-        PUi.add(box, PUi.small(a, "Firmware dumps supply Nintendo shared fonts, CJK fonts, MiiModel data, and system avatars. Store multiple firmware profiles if different builds need them."), 0);
+        PUi.add(box, PUi.small(a, "Firmware dumps supply system shared fonts, CJK fonts, MiiModel data, and system avatars. Store multiple firmware profiles if different builds need them."), 0);
 
         AlertDialog[] holder = new AlertDialog[1];
         if (!profiles.isEmpty()) {
@@ -898,7 +898,7 @@ public final class OnyxKeys {
                 boolean isCur = e.id.equals(activeId);
                 String sub = isCur ? "Active" + (e.firmwareDesc != null && !e.firmwareDesc.isEmpty() ? " · " + e.firmwareDesc : "")
                         : "Tap to activate" + (e.firmwareDesc != null && !e.firmwareDesc.isEmpty() ? " · " + e.firmwareDesc : "");
-                PUi.Setting row = new PUi.Setting(a, isCur ? "✓" : "💿", e.name, v -> {
+                PUi.Setting row = new PUi.Setting(a, isCur ? "\u2713" : "", e.name, v -> {
                     if (isCur) return;
                     try {
                         activateFirmwareProfile(a, e.id);

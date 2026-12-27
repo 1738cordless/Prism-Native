@@ -193,9 +193,9 @@ public class Sheet extends AlertDialog.Builder {
     private static TextView titleView(Context c, CharSequence s, boolean list) {
         TextView t = new TextView(c);
         t.setText(s);
-        t.setTextSize(20);
-        t.setTypeface(PUi.face(700));
-        t.setTextColor(attr(c, android.R.attr.textColorPrimary));
+        t.setTextSize(19.5f);
+        t.setTypeface(android.graphics.Typeface.create(dev.onyx.ui.OnyxTheme.switchFont(c), android.graphics.Typeface.BOLD));
+        t.setTextColor(dev.onyx.ui.OnyxTheme.dark(c) ? 0xFFF7F7F7 : 0xFF222222);
         t.setLineSpacing(0, 1.1f);
         t.setMaxLines(3);
         t.setEllipsize(TextUtils.TruncateAt.END);

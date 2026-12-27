@@ -255,7 +255,7 @@ public final class QlaunchSupported {
         String[] labels = {
                 "All (" + allEntries.size() + ")",
                 "Switch (" + s1Count + ")",
-                "Switch 2 (" + s2Count + ")",
+                "Gen 2 (" + s2Count + ")",
                 "In Library (" + ownedCount + ")",
                 "Not Added (" + missingCount + ")",
                 "Dual Screen (" + dualCount + ")"
@@ -673,7 +673,7 @@ public final class QlaunchSupported {
                     OnyxSounds.playDock(a);
                 }
                 dev.peanuts.ui.BottomScreen.hoverContext(a, "Supported Software",
-                        "Filter or search the full Switch 1 and Switch 2 supported catalog.", "eshop");
+                        "Filter or search the full Gen 1 and Gen 2 supported catalog.", "eshop");
                 if (onFocusTrack != null) onFocusTrack.accept(v);
             }
         });

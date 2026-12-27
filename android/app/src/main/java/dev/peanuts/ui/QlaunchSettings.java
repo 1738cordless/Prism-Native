@@ -56,10 +56,10 @@ final class QlaunchSettings {
         quiet = dark ? 0xFFBFBFBF : 0xFF616161;
         // Exact Nintendo Switch System Settings colors: Switch Blue (#3150F0) in Basic White for both
         // selected category text AND left vertical bar; crisp cyan-aqua in Basic Black.
-        ink = dark ? 0xFF56E2D8 : 0xFF3150F0;
+        ink = OnyxTheme.focusInk(a);
         bar = ink;
-        frame = dark ? 0xFF13B9CC : 0xFF13B9CC;
-        frameBright = dark ? 0xFF5AFEDC : 0xFF5AFEDC;
+        frame = OnyxTheme.focusBase(a);
+        frameBright = OnyxTheme.focusBright(a);
         fill = dark ? 0xFF3E3E3E : 0xFFFFFFFF;
         rule = dark ? 0xFFAEAEAE : 0xFF5E5E5E;
         hairline = dark ? 0xFF535353 : 0xFFD0D0D0;

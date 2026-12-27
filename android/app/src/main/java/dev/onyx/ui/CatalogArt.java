@@ -49,11 +49,11 @@ import dev.peanuts.ui.LaunchArt;
 public final class CatalogArt {
     private CatalogArt() {}
 
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.7";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.8";
     private static final String SGDB_API = "https://www.steamgriddb.com/api/v2";
     private static final int MAX_COVER_PX = 512;
     private static final int MAX_BANNER_PX = 1280;
-    private static final int TIMEOUT_MS = 7500;
+    private static final int TIMEOUT_MS = 4800;
     private static final int MAX_BYTES = 10 << 20;
 
     private static final LruCache<String, Bitmap> COVER_MEM = new LruCache<>(160);
@@ -64,7 +64,7 @@ public final class CatalogArt {
     private static final Map<String, String> EXTRA_NAMES = new ConcurrentHashMap<>();
 
     private static final Handler UI = new Handler(Looper.getMainLooper());
-    private static final ExecutorService IO = Executors.newFixedThreadPool(4, r -> {
+    private static final ExecutorService IO = Executors.newFixedThreadPool(6, r -> {
         Thread t = new Thread(r, "prism-catalog-art");
         t.setDaemon(true);
         t.setPriority(Thread.MIN_PRIORITY + 2);
@@ -606,7 +606,7 @@ public final class CatalogArt {
         LinkedHashSet<String> set = new LinkedHashSet<>();
         set.add(name);
         String stripped = name
-                .replaceAll("(?i)\\s*[-–—:+]?\\s*(Nintendo\\s+Switch(\\s+2)?\\s+Edition|Definitive\\s+Edition|Complete\\s+Edition|Special\\s+Edition|Ultimate\\s+Edition|Anniversary\\s+Edition|Deluxe\\s+Edition|Deluxe|Remastered|HD\\s+Remaster|HD|\\+\\s*Bowser'?s\\s+Fury)\\b.*", "")
+                .replaceAll("(?i)[\\s:\\-–—+]*\\b(Nintendo\\s+Switch(\\s+2)?\\s+Edition|Definitive\\s+Edition|Complete\\s+Edition|Special\\s+Edition|Ultimate\\s+Edition|Anniversary\\s+Edition|Deluxe\\s+Edition|Deluxe|Remastered|HD\\s+Remaster|HD|\\+\\s*Bowser'?s\\s+Fury)\\b.*", "")
                 .replaceAll("[:\\-–—+\\s]+$", "").trim();
         if (stripped.length() >= 3) set.add(stripped);
         return new ArrayList<>(set);
