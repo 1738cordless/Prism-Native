@@ -30,6 +30,10 @@ app_pool	0xCD500000
 address_space	39
 sys_resource	0x0
 
+# ---- Graphics ----
+# Confirmed in device log: depth mode near = -w (gl).
+depth_mode	gl
+
 # ---- Frame rate ----
 present_interval	display
 fps_limit	60
