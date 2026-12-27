@@ -652,7 +652,7 @@ public final class UserProfileActivity extends Activity {
             loading.setPadding(px(12), px(18), px(12), px(18));
             p.addView(loading, new LinearLayout.LayoutParams(MATCH, WRAP));
         } else if (cachedStats.isEmpty()) {
-            TextView empty = label("No play activity recorded yet. Launch any title from Switch Home to start tracking play time.", 14.5f, quiet);
+            TextView empty = label("No play activity recorded yet. Launch any title from Prism Home to start tracking play time.", 14.5f, quiet);
             empty.setLineSpacing(0f, 1.25f);
             empty.setPadding(px(12), px(18), px(12), px(18));
             p.addView(empty, new LinearLayout.LayoutParams(MATCH, WRAP));

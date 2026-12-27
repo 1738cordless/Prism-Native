@@ -35,7 +35,7 @@ import java.util.function.Consumer;
 public final class CatalogArt {
     private CatalogArt() {}
 
-    private static final String USER_AGENT = "PrismNative/0.4.5 (https://github.com/1738cordless/Prism-Native)";
+    private static final String USER_AGENT = "PrismNative/0.4.6 (https://github.com/1738cordless/Prism-Native)";
     private static final int MAX_COVER_PX = 512;
     private static final int MAX_BANNER_PX = 1280;
 

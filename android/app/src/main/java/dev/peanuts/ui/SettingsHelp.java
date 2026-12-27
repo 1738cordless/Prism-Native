@@ -93,6 +93,8 @@ public final class SettingsHelp {
         put(m, "Background pattern", "Chooses the subtle geometric pattern drawn behind Home and Settings.", "Spatial Dots");
         put(m, "Cover style", "Chooses between framed cards with status tags or minimal clean game covers.", "Framed Cards");
         put(m, "Focus indicator", "Chooses how the controller focus highlight is drawn around the selected item.", "Crisp Ring");
+        put(m, "SteamGridDB API key", "Optional free API key from steamgriddb.com/profile/preferences/api. Enables high-resolution textless hero backgrounds and transparent marquee logos for every title on the bottom screen and launch splash. Stored locally and never included in logs.", "Not set");
+        put(m, "Re-scrape artwork", "Clears cached scraped backgrounds and marquee logos so titles re-download fresh textless artwork on hover. Custom banners you picked yourself are kept.", null);
         put(m, "Grid density", "Sets how many game covers appear per row on Home.", "Standard (4 cols)");
         put(m, "Controller hints", "Shows a compact bar of controller button shortcuts at the bottom of Home.", "On");
         // App

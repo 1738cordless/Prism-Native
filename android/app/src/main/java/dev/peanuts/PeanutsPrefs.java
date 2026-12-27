@@ -593,6 +593,17 @@ public final class PeanutsPrefs {
         if (!name.equals(p.getString("tab", ""))) p.edit().putString("tab", name).apply();
     }
 
+    /** Optional user-supplied SteamGridDB API v2 key for Settings › Appearance › Artwork & Scraper (never logged). */
+    public static String steamGridDbKey(Context c) {
+        if (c == null) return "";
+        String k = of(c).getString("sgdb_api_key", "");
+        return k == null ? "" : k.trim();
+    }
+    public static void steamGridDbKey(Context c, String key) {
+        if (c == null) return;
+        put(c, "sgdb_api_key", key == null ? "" : key.trim());
+    }
+
     // (Removed: a dead, unread duplicate of the "second screen physical/off" pref - dev.peanuts.settings.CompanionSection.secondScreen() is the one
     // Companion.java actually reads, in its own SharedPreferences file ("peanuts", MODE_MULTI_PROCESS).)
 

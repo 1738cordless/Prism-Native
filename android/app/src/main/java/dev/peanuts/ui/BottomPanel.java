@@ -66,6 +66,7 @@ public final class BottomPanel extends Presentation {
     private LinearLayout hintPromptWrap;
     private boolean dimmed, active = true, pad = true;
     private int page = -1;
+    private int pageGen = 0;
     private View[] pages;
     private boolean hintOn;
     private boolean wide, tall, small;
@@ -1130,14 +1131,16 @@ public final class BottomPanel extends Presentation {
         Cracked.unlisten(crUpdate);
         boolean same = shownExplain != null && e.key != null && e.key.equals(shownExplain.key);
         boolean fade = page == EXPLAIN && !same && Motion.on() && stage.isShown();
-        if (!fade) { bindExplain(e); switchTo(EXPLAIN); return; }
-        shownExplain = e;
-        exBody.animate().cancel();
-        exBody.animate().alpha(0f).setDuration(Motion.SNAP).withEndAction(() -> {
-            if (shownExplain != e) return;
-            bindExplain(e);
-            exBody.animate().alpha(1f).setDuration(Motion.FOCUS).setInterpolator(Motion.OUT);
-        });
+        bindExplain(e);
+        if (page != EXPLAIN) {
+            switchTo(EXPLAIN);
+            return;
+        }
+        if (fade) {
+            exBody.animate().cancel();
+            exBody.setAlpha(0.22f);
+            exBody.animate().alpha(1f).setDuration(115).setInterpolator(Motion.OUT).withLayer();
+        }
     }
 
     private void bindExplain(BottomScreen.Explain e) {
@@ -1260,19 +1263,20 @@ public final class BottomPanel extends Presentation {
         View out = page >= 0 ? pages[page] : null;
         if (page == LAUNCH && next != LAUNCH) start.setAnimating(false);
         page = next;
+        final int gen = ++pageGen;
         boolean fade = (Motion.on() || next == LAUNCH && Motion.fades()) && stage.isShown();
         in.animate().cancel();
         in.setVisibility(View.VISIBLE);
         if (out != null) {
             out.animate().cancel();
             if (fade) out.animate().alpha(0f).setDuration(Motion.EXIT).withLayer().withEndAction(() -> {
-                if (pages != null && pages[page] != out) { out.setVisibility(View.GONE); out.setAlpha(1f); }
+                if (gen == pageGen && pages != null && pages[page] != out) { out.setVisibility(View.GONE); out.setAlpha(1f); }
             });
             else { out.setAlpha(1f); out.setVisibility(View.GONE); }
         }
         if (fade) {
             in.setAlpha(0f);
-            float rise = next == SHOWCASE ? 0f : PUi.dp(getContext(), 8);
+            float rise = next == SHOWCASE ? 0f : PUi.dp(getContext(), 6);
             in.setTranslationY(rise);
             in.animate().alpha(1f).translationY(0f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).withLayer();
         } else {

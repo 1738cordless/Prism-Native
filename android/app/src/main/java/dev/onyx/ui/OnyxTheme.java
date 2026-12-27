@@ -124,7 +124,7 @@ public final class OnyxTheme {
     private static final String KEY_HOME_LAYOUT = "home_layout";
 
     public enum HomeLayout {
-        QLAUNCH("qlaunch", "Switch Home", "Authentic full-screen Nintendo Switch Home Menu experience"),
+        QLAUNCH("qlaunch", "Prism Home", "Clean full-screen console Home Menu experience"),
         CLASSIC_GRID("grid", "Classic Grid", "Grid layout with filter tabs and Onyx appearance options");
 
         public final String key, label, summary;

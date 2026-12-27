@@ -19,43 +19,44 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import dev.peanuts.PeanutsPrefs;
+
 /**
- * Multi-source automatic HD textless Background (hero/fanart) + Trimmed Transparent Logo (marquee) scraper
- * and local disk cache for Prism Native's Dual-Screen Home Showcase ({@link BottomShowcaseView}) and launch
- * splash ({@link StartCover}).
+ * Top-tier multi-source automatic HD textless Background (hero/fanart) + Trimmed Transparent Logo (marquee)
+ * scraper and local disk cache for Prism Native's Dual-Screen Home Showcase ({@link BottomShowcaseView})
+ * and launch splash ({@link StartCover}).
  *
- * Works for Switch 1, Switch 2, first-party Nintendo exclusives, and multiplatform/indie titles with zero API keys:
- * - Background wallpaper (clean landscape HD, strictly logo-free where available):
- *     1. Player's custom banner ({@link GamePictures#banner}) if set
- *     2. LaunchBox GamesDB {@code Fanart - Background} (16:9 HD clean key art — covers Switch 1 & 2 exclusives!)
- *     3. Steam Store CDN {@code library_hero_2x.jpg} / {@code library_hero.jpg} (HD textless key art)
- *     4. LaunchBox GamesDB {@code Screenshot - Gameplay} (16:9 HD gameplay)
- *     5. Steam Store {@code appdetails} HD gameplay screenshot / {@code page_bg_generated_v6b.jpg}
- * - Transparent logo / marquee (transparent padding automatically trimmed for crisp, uniform sizing):
- *     1. LaunchBox GamesDB {@code Clear Logo} (prioritizing North America / World / Europe over Japan)
- *     2. Steam Store CDN {@code logo_2x.png} / {@code logo.png}
- *     3. Wikidata {@code P154} official logo image (via English Wikipedia pageprops)
- *     4. English Wikipedia article images ({@code imlimit=100})
- *     5. Wikimedia Commons / English Wikipedia File namespace search
+ * Background priority (strictly textless / logo-free first!):
+ *   0. Player's custom banner ({@link GamePictures#banner}) if set
+ *   1. SteamGridDB API v2 {@code /heroes/game/{id}} (when user sets their optional free API key in Settings)
+ *   2. Steam Store CDN {@code library_hero_2x.jpg} / {@code library_hero.jpg} (strictly textless by Valve spec!)
+ *   3. LaunchBox GamesDB {@code Fanart - Background} merged across top matching Switch / Switch 2 / PC / console entries
+ *   4. LaunchBox GamesDB {@code Screenshot - Gameplay} & Steam {@code appdetails} HD gameplay screenshot
+ *
+ * Marquee logo priority (strictly transparent PNGs with transparent margins trimmed):
+ *   1. SteamGridDB API v2 {@code /logos/game/{id}} (optional free API key)
+ *   2. Steam Store CDN {@code logo_2x.png} / {@code logo.png}
+ *   3. LaunchBox GamesDB {@code Clear Logo} merged across top matching Switch / Switch 2 / Windows / console entries
+ *   4. Wikidata {@code P154} official logo + English Wikipedia article images ({@code imlimit=100})
+ *   5. Wikimedia Commons / English Wikipedia File namespace search
  */
 public final class LaunchArt {
     private LaunchArt() {}
 
     private static final String TAG = "LaunchArt";
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.5";
-    private static final long RETRY_PARTIAL_MS = 15L * 60L * 1000L;     // retry missing art after 15 min
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.6";
+    private static final String SGDB_API = "https://www.steamgriddb.com/api/v2";
+    private static final long RETRY_PARTIAL_MS = 15L * 60L * 1000L;
     private static final long RETRY_COMPLETE_MS = 30L * 24L * 3600L * 1000L;
     private static final int TIMEOUT_MS = 7500;
     private static final int MAX_BYTES = 14 << 20;
@@ -63,7 +64,6 @@ public final class LaunchArt {
     private static final int MAX_LOGO_W = 1024;
     private static final int MAX_LOGO_H = 512;
 
-    // Waiter map per titleId: concurrent prefetch + UI fetch share one network job and ALL callbacks fire!
     private static final ConcurrentHashMap<String, List<Callback>> IN_FLIGHT = new ConcurrentHashMap<>();
     private static final ExecutorService IO = Executors.newFixedThreadPool(4, r -> {
         Thread t = new Thread(r, "prism-launch-art");
@@ -84,48 +84,89 @@ public final class LaunchArt {
         void onReady(Bitmap hero, Bitmap logo);
     }
 
+    private static File rootDir(Context c) {
+        return new File(c.getApplicationContext().getFilesDir(), "launch-art");
+    }
+
     private static File dir(Context c, String titleId) {
-        return new File(new File(c.getApplicationContext().getFilesDir(), "launch-art"),
-                titleId.trim().toUpperCase(Locale.ROOT));
+        return new File(rootDir(c), titleId.trim().toUpperCase(Locale.ROOT));
     }
 
     public static File heroFile(Context c, String titleId) {
         if (titleId == null || titleId.isEmpty()) return null;
         File custom = GamePictures.banner(c, titleId);
         if (custom != null && custom.isFile()) return custom;
-        return new File(dir(c, titleId), "hero_v4.jpg");
+        return new File(dir(c, titleId), "hero_v5.jpg");
     }
 
     public static File logoFile(Context c, String titleId) {
         if (titleId == null || titleId.isEmpty()) return null;
-        return new File(dir(c, titleId), "logo_v4.png");
+        return new File(dir(c, titleId), "logo_v5.png");
     }
 
     private static File stampFile(Context c, String titleId) {
-        return new File(dir(c, titleId), ".checked_v4");
+        return new File(dir(c, titleId), ".checked_v5");
     }
 
-    /** Loads cached hero immediately from disk (null if not cached yet). */
+    /** Clears all cached scraped backgrounds/logos (keeps custom user banners) and evicts showcase memory caches. */
+    public static int clearAllCache(Context c) {
+        BottomShowcaseView.clearMemoryCaches();
+        if (c == null) return 0;
+        File root = rootDir(c);
+        if (!root.isDirectory()) return 0;
+        File[] kids = root.listFiles();
+        if (kids == null) return 0;
+        int cleared = 0;
+        for (File f : kids) {
+            if (deleteRecursive(f)) cleared++;
+        }
+        return cleared;
+    }
+
+    private static boolean deleteRecursive(File f) {
+        if (f == null || !f.exists()) return false;
+        if (f.isDirectory()) {
+            File[] kids = f.listFiles();
+            if (kids != null) for (File k : kids) deleteRecursive(k);
+        }
+        return f.delete();
+    }
+
+    /** Tests a user-supplied SteamGridDB API v2 key live; returns HTTP status (200 = valid, 401/403 = invalid, 0 = network error). */
+    public static int testSteamGridDbKey(String apiKey) {
+        if (apiKey == null || apiKey.trim().isEmpty()) return 401;
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(SGDB_API + "/search/autocomplete/zelda").openConnection();
+            conn.setConnectTimeout(TIMEOUT_MS);
+            conn.setReadTimeout(TIMEOUT_MS);
+            conn.setRequestProperty("User-Agent", USER_AGENT);
+            conn.setRequestProperty("Authorization", "Bearer " + apiKey.trim());
+            return conn.getResponseCode();
+        } catch (Throwable ignored) {
+            return 0;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     public static Bitmap loadCachedHero(Context c, String titleId) {
         File f = heroFile(c, titleId);
         return f != null && f.isFile() ? decodeScaled(f, 1600, 1080) : null;
     }
 
-    /** Loads cached transparent logo immediately from disk (null if not cached yet). */
     public static Bitmap loadCachedLogo(Context c, String titleId) {
         File f = logoFile(c, titleId);
         return f != null && f.isFile() ? decodeScaled(f, 1024, 480) : null;
     }
 
-    /** Silently prefetches hero + logo on a background thread if not already cached. */
     public static void prefetch(Context c, String titleId, String gameName) {
         fetch(c, titleId, gameName, null);
     }
 
     /**
-     * Fetches HD background wallpaper and trimmed transparent marquee logo on a background thread if missing,
-     * then notifies {@code cb} (on a background thread; caller posts to UI). Safe to call concurrently —
-     * multiple callers for the same title share one job and every registered callback is notified.
+     * Fetches HD textless background and trimmed transparent marquee logo on a background thread if missing,
+     * notifying ALL registered callbacks on completion.
      */
     public static void fetch(Context c, String titleId, String gameName, Callback cb) {
         if (c == null || titleId == null || titleId.isEmpty() || "null".equals(titleId)) return;
@@ -151,7 +192,6 @@ public final class LaunchArt {
         boolean recentlyChecked = stamp.isFile() && (System.currentTimeMillis() - stamp.lastModified()) < retryWindow;
         if (recentlyChecked) return;
 
-        // Deduplicate in-flight requests while preserving every caller's callback!
         List<Callback> created = Collections.synchronizedList(new ArrayList<>(2));
         if (cb != null) created.add(cb);
         List<Callback> existing = IN_FLIGHT.putIfAbsent(tid, created);
@@ -170,30 +210,29 @@ public final class LaunchArt {
 
                 List<String> variants = searchVariants(name);
 
-                // --- SOURCE 1: LaunchBox GamesDB (1st-party Switch 1, Switch 2, AND multiplatform!) ---
-                List<String> lbGameplayFallback = Collections.emptyList();
-                if (!gotHero || !gotLogo) {
-                    LaunchBoxArt lb = findLaunchBoxArt(variants, isSwitch2);
-                    if (lb != null) {
-                        lbGameplayFallback = lb.screenshots;
-                        if (!gotLogo && !lb.clearLogos.isEmpty()) {
-                            for (int i = 0; i < Math.min(3, lb.clearLogos.size()); i++) {
-                                byte[] raw = download(lb.clearLogos.get(i));
-                                byte[] clean = processLogoBytes(raw);
+                // --- SOURCE 0: SteamGridDB API v2 (highest quality textless heroes & transparent logos when key is set) ---
+                String sgdbKey = PeanutsPrefs.steamGridDbKey(app);
+                if (!sgdbKey.isEmpty() && (!gotHero || !gotLogo)) {
+                    Integer sgdbId = findSteamGridDbGameId(variants, sgdbKey);
+                    if (sgdbId != null) {
+                        if (!gotHero) {
+                            List<String> heroUrls = fetchSteamGridDbAssets(sgdbId, "heroes", sgdbKey);
+                            for (int i = 0; i < Math.min(3, heroUrls.size()); i++) {
+                                byte[] clean = processHeroBytes(download(heroUrls.get(i)));
                                 if (clean != null) {
-                                    writeAtomically(new File(d, "logo_v4.png"), clean);
-                                    gotLogo = true;
+                                    writeAtomically(new File(d, "hero_v5.jpg"), clean);
+                                    gotHero = true;
                                     break;
                                 }
                             }
                         }
-                        if (!gotHero && !lb.fanarts.isEmpty()) {
-                            for (int i = 0; i < Math.min(3, lb.fanarts.size()); i++) {
-                                byte[] raw = download(lb.fanarts.get(i));
-                                byte[] clean = processHeroBytes(raw);
+                        if (!gotLogo) {
+                            List<String> logoUrls = fetchSteamGridDbAssets(sgdbId, "logos", sgdbKey);
+                            for (int i = 0; i < Math.min(3, logoUrls.size()); i++) {
+                                byte[] clean = processLogoBytes(download(logoUrls.get(i)));
                                 if (clean != null) {
-                                    writeAtomically(new File(d, "hero_v4.jpg"), clean);
-                                    gotHero = true;
+                                    writeAtomically(new File(d, "logo_v5.png"), clean);
+                                    gotLogo = true;
                                     break;
                                 }
                             }
@@ -201,23 +240,11 @@ public final class LaunchArt {
                     }
                 }
 
-                // --- SOURCE 2: Steam Store CDN (retina 2x logo + textless library_hero_2x / library_hero) ---
+                // --- SOURCE 1: Steam Store CDN (strictly textless library_hero_2x/library_hero + retina logo_2x/logo!) ---
+                // Checked BEFORE LaunchBox so multiplatform games like Dave the Diver & BALL x PIT always get
+                // 100% strictly logo-free Steam library heroes instead of fanart that may contain baked-in logos.
                 Integer steamId = (!gotLogo || !gotHero) ? findSteamAppId(variants) : null;
                 if (steamId != null) {
-                    if (!gotLogo) {
-                        String[] logoUrls = {
-                                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/logo_2x.png",
-                                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/logo.png"
-                        };
-                        for (String u : logoUrls) {
-                            byte[] clean = processLogoBytes(download(u));
-                            if (clean != null) {
-                                writeAtomically(new File(d, "logo_v4.png"), clean);
-                                gotLogo = true;
-                                break;
-                            }
-                        }
-                    }
                     if (!gotHero) {
                         String[] heroUrls = {
                                 "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/library_hero_2x.jpg",
@@ -226,33 +253,76 @@ public final class LaunchArt {
                         for (String u : heroUrls) {
                             byte[] clean = processHeroBytes(download(u));
                             if (clean != null) {
-                                writeAtomically(new File(d, "hero_v4.jpg"), clean);
+                                writeAtomically(new File(d, "hero_v5.jpg"), clean);
                                 gotHero = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!gotLogo) {
+                        String[] logoUrls = {
+                                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/logo_2x.png",
+                                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/logo.png"
+                        };
+                        for (String u : logoUrls) {
+                            byte[] clean = processLogoBytes(download(u));
+                            if (clean != null) {
+                                writeAtomically(new File(d, "logo_v5.png"), clean);
+                                gotLogo = true;
                                 break;
                             }
                         }
                     }
                 }
 
-                // --- SOURCE 3: LaunchBox HD 16:9 Gameplay Screenshot fallback ---
+                // --- SOURCE 2: LaunchBox GamesDB (multi-platform merged across top 3 matching IDs!) ---
+                // Fixes Switch/Switch 2 exclusives AND indies like BALL x PIT whose Switch entry has 0 images
+                // while their Windows/PS5/Switch 2 entry has full Clear Logos and Fanart - Backgrounds.
+                List<String> lbGameplayFallback = Collections.emptyList();
+                if (!gotHero || !gotLogo) {
+                    LaunchBoxArt lb = findLaunchBoxArt(variants, isSwitch2, !gotHero, !gotLogo);
+                    if (lb != null) {
+                        lbGameplayFallback = lb.screenshots;
+                        if (!gotLogo && !lb.clearLogos.isEmpty()) {
+                            for (int i = 0; i < Math.min(3, lb.clearLogos.size()); i++) {
+                                byte[] clean = processLogoBytes(download(lb.clearLogos.get(i)));
+                                if (clean != null) {
+                                    writeAtomically(new File(d, "logo_v5.png"), clean);
+                                    gotLogo = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!gotHero && !lb.fanarts.isEmpty()) {
+                            for (int i = 0; i < Math.min(3, lb.fanarts.size()); i++) {
+                                byte[] clean = processHeroBytes(download(lb.fanarts.get(i)));
+                                if (clean != null) {
+                                    writeAtomically(new File(d, "hero_v5.jpg"), clean);
+                                    gotHero = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // --- SOURCE 3: HD 16:9 Gameplay Screenshots (LaunchBox then Steam — always textless) ---
                 if (!gotHero && !lbGameplayFallback.isEmpty()) {
                     for (int i = 0; i < Math.min(3, lbGameplayFallback.size()); i++) {
                         byte[] clean = processHeroBytes(download(lbGameplayFallback.get(i)));
                         if (clean != null) {
-                            writeAtomically(new File(d, "hero_v4.jpg"), clean);
+                            writeAtomically(new File(d, "hero_v5.jpg"), clean);
                             gotHero = true;
                             break;
                         }
                     }
                 }
-
-                // --- SOURCE 4: Steam HD Gameplay Screenshot / page_bg fallback ---
                 if (!gotHero && steamId != null) {
                     String shotUrl = findSteamScreenshotUrl(steamId);
                     if (shotUrl != null) {
                         byte[] clean = processHeroBytes(download(shotUrl));
                         if (clean != null) {
-                            writeAtomically(new File(d, "hero_v4.jpg"), clean);
+                            writeAtomically(new File(d, "hero_v5.jpg"), clean);
                             gotHero = true;
                         }
                     }
@@ -260,45 +330,48 @@ public final class LaunchArt {
                         byte[] clean = processHeroBytes(download(
                                 "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/page_bg_generated_v6b.jpg"));
                         if (clean != null) {
-                            writeAtomically(new File(d, "hero_v4.jpg"), clean);
+                            writeAtomically(new File(d, "hero_v5.jpg"), clean);
                             gotHero = true;
                         }
                     }
                 }
 
-                // --- SOURCE 5: Wikidata P154 Official Logo + English Wikipedia Article Images ---
+                // --- SOURCE 4: Wikidata P154 Official Logo + English Wikipedia Article Images ---
                 if (!gotLogo) {
                     String wikiLogoUrl = findWikipediaOrWikidataLogoUrl(variants);
                     if (wikiLogoUrl != null) {
                         byte[] clean = processLogoBytes(download(wikiLogoUrl));
                         if (clean != null) {
-                            writeAtomically(new File(d, "logo_v4.png"), clean);
+                            writeAtomically(new File(d, "logo_v5.png"), clean);
                             gotLogo = true;
                         }
                     }
                 }
 
-                // --- SOURCE 6: Wikimedia Commons / Wikipedia File Namespace Search ---
+                // --- SOURCE 5: Wikimedia Commons / Wikipedia File Namespace Search ---
                 if (!gotLogo) {
                     String commonsUrl = findWikimediaLogoUrl(variants);
                     if (commonsUrl != null) {
                         byte[] clean = processLogoBytes(download(commonsUrl));
                         if (clean != null) {
-                            writeAtomically(new File(d, "logo_v4.png"), clean);
+                            writeAtomically(new File(d, "logo_v5.png"), clean);
                             gotLogo = true;
                         }
                     }
                 }
 
-                // Tidy legacy pre-v4 cache files once upgraded
+                // Tidy older cache revisions once upgraded
                 if (gotHero) {
                     deleteQuiet(new File(d, "hero.jpg"));
                     deleteQuiet(new File(d, "hero_v3.jpg"));
+                    deleteQuiet(new File(d, "hero_v4.jpg"));
                 }
                 if (gotLogo) {
                     deleteQuiet(new File(d, "logo.png"));
+                    deleteQuiet(new File(d, "logo_v4.png"));
                 }
                 deleteQuiet(new File(d, ".checked_v3"));
+                deleteQuiet(new File(d, ".checked_v4"));
 
                 try {
                     writeAtomically(stamp, (gotHero + "," + gotLogo).getBytes(StandardCharsets.UTF_8));
@@ -329,7 +402,74 @@ public final class LaunchArt {
         }
     }
 
-    // ---- LaunchBox GamesDB ----
+    // ---- SteamGridDB API v2 (optional user API key) ----
+
+    private static Integer findSteamGridDbGameId(List<String> variants, String apiKey) {
+        for (int vi = 0; vi < Math.min(2, variants.size()); vi++) {
+            String q = variants.get(vi);
+            try {
+                byte[] raw = downloadWithBearer(SGDB_API + "/search/autocomplete/" + encodePathSegment(q), apiKey);
+                if (raw == null) continue;
+                JSONObject root = new JSONObject(new String(raw, StandardCharsets.UTF_8));
+                if (!root.optBoolean("success", false)) continue;
+                JSONArray data = root.optJSONArray("data");
+                if (data == null || data.length() == 0) continue;
+                int bestId = -1;
+                int bestScore = 0;
+                for (int i = 0; i < Math.min(10, data.length()); i++) {
+                    JSONObject item = data.optJSONObject(i);
+                    if (item == null) continue;
+                    int id = item.optInt("id", -1);
+                    String nm = item.optString("name", "");
+                    if (id <= 0 || nm.isEmpty()) continue;
+                    int sc = bestVariantScore(variants, norm(nm));
+                    if (item.optBoolean("verified", false)) sc += 5;
+                    if (sc > bestScore) { bestScore = sc; bestId = id; }
+                }
+                if (bestScore >= 72 && bestId > 0) return bestId;
+            } catch (Throwable ignored) {}
+        }
+        return null;
+    }
+
+    private static List<String> fetchSteamGridDbAssets(int gameId, String kind, String apiKey) {
+        List<ScoredUrl> scored = new ArrayList<>();
+        try {
+            String url = SGDB_API + "/" + kind + "/game/" + gameId + "?types=static&nsfw=false&humor=false";
+            byte[] raw = downloadWithBearer(url, apiKey);
+            if (raw == null) return Collections.emptyList();
+            JSONObject root = new JSONObject(new String(raw, StandardCharsets.UTF_8));
+            if (!root.optBoolean("success", false)) return Collections.emptyList();
+            JSONArray data = root.optJSONArray("data");
+            if (data == null || data.length() == 0) return Collections.emptyList();
+            for (int i = 0; i < Math.min(15, data.length()); i++) {
+                JSONObject item = data.optJSONObject(i);
+                if (item == null) continue;
+                String u = item.optString("url", "");
+                if (u.isEmpty()) continue;
+                int score = item.optInt("score", 0) * 10 + item.optInt("upvotes", 0);
+                String style = item.optString("style", "").toLowerCase(Locale.ROOT);
+                String lang = item.optString("language", "").toLowerCase(Locale.ROOT);
+                if ("logos".equals(kind)) {
+                    if (style.equals("official")) score += 80;
+                    else if (style.equals("custom")) score += 20;
+                    if (lang.isEmpty() || lang.equals("en")) score += 30;
+                } else {
+                    if (style.equals("alternate") || style.equals("blurred")) score -= 25;
+                    int w = item.optInt("width", 0);
+                    int h = item.optInt("height", 0);
+                    if (w >= 1920 && h >= 620) score += 25;
+                }
+                scored.add(new ScoredUrl(u, score));
+            }
+            Collections.sort(scored, (a, b) -> Integer.compare(b.score, a.score));
+        } catch (Throwable ignored) {}
+        List<String> out = new ArrayList<>(scored.size());
+        for (ScoredUrl s : scored) out.add(s.url);
+        return out;
+    }
+
+    // ---- LaunchBox GamesDB (multi-platform merged lookup) ----
 
     private static final class LaunchBoxArt {
         final List<String> clearLogos = new ArrayList<>();
@@ -343,9 +483,15 @@ public final class LaunchArt {
         ScoredUrl(String url, int score) { this.url = url; this.score = score; }
     }
 
-    private static LaunchBoxArt findLaunchBoxArt(List<String> variants, boolean isSwitch2) {
-        String bestId = null;
-        int bestTotal = 0;
+    private static final class ScoredGame {
+        final String id;
+        final int score;
+        ScoredGame(String id, int score) { this.id = id; this.score = score; }
+    }
+
+    private static LaunchBoxArt findLaunchBoxArt(List<String> variants, boolean isSwitch2, boolean wantHero, boolean wantLogo) {
+        List<ScoredGame> candidates = new ArrayList<>();
+        LinkedHashSet<String> seenIds = new LinkedHashSet<>();
 
         for (int vi = 0; vi < Math.min(2, variants.size()); vi++) {
             String q = variants.get(vi);
@@ -356,13 +502,12 @@ public final class LaunchArt {
                 String html = new String(raw, StandardCharsets.UTF_8);
                 Matcher m = LB_CARD_RE.matcher(html);
                 int seen = 0;
-                while (m.find() && seen < 24) {
+                while (m.find() && seen < 28) {
                     seen++;
                     String gid = m.group(1);
                     String inner = m.group(2);
-                    if (gid == null || inner == null) continue;
+                    if (gid == null || inner == null || !seenIds.add(gid)) continue;
 
-                    // Extract clean text chunks separated by tags
                     String flat = HTML_TAG_RE.matcher(inner).replaceAll("\n");
                     String[] lines = flat.split("\n");
                     String cardTitle = null;
@@ -382,7 +527,7 @@ public final class LaunchArt {
                     if (cardTitle == null) continue;
 
                     int titleScore = bestVariantScore(variants, norm(cardTitle));
-                    if (titleScore < 68) continue;
+                    if (titleScore < 70) continue;
 
                     String platLow = cardPlatform.toLowerCase(Locale.ROOT);
                     String metaLow = (cardTitle + " " + rest).toLowerCase(Locale.ROOT);
@@ -390,8 +535,8 @@ public final class LaunchArt {
 
                     if (isSwitch2 && platLow.contains("switch 2")) bonus += 24;
                     else if (!isSwitch2 && platLow.equals("nintendo switch")) bonus += 20;
-                    else if (platLow.contains("switch")) bonus += 15;
-                    else if (platLow.contains("windows") || platLow.contains("playstation 5") || platLow.contains("playstation 4")) bonus += 6;
+                    else if (platLow.contains("switch")) bonus += 16;
+                    else if (platLow.contains("windows") || platLow.contains("playstation 5") || platLow.contains("playstation 4")) bonus += 12;
                     else if (platLow.contains("game boy") || platLow.contains("nes") || platLow.contains("snes") || platLow.contains("nintendo 64")) bonus -= 12;
 
                     if (metaLow.contains("rom hack") || metaLow.contains("homebrew") || metaLow.contains("fan game")) bonus -= 55;
@@ -400,57 +545,63 @@ public final class LaunchArt {
                     if (metaLow.contains("released")) bonus += 6;
 
                     int total = titleScore + bonus;
-                    if (total > bestTotal) {
-                        bestTotal = total;
-                        bestId = gid;
+                    if (total >= 75) {
+                        candidates.add(new ScoredGame(gid, total));
                     }
                 }
-                if (bestTotal >= 105 && bestId != null) break;
+                if (candidates.size() >= 3) break;
             } catch (Throwable ignored) {}
         }
 
-        if (bestId == null || bestTotal < 75) return null;
+        if (candidates.isEmpty()) return null;
+        Collections.sort(candidates, (a, b) -> Integer.compare(b.score, a.score));
 
-        try {
-            byte[] raw = download("https://gamesdb.launchbox-app.com/games/images/" + bestId);
-            if (raw == null) return null;
-            String html = new String(raw, StandardCharsets.UTF_8);
+        List<ScoredUrl> logos = new ArrayList<>();
+        List<ScoredUrl> fanarts = new ArrayList<>();
+        List<ScoredUrl> shots = new ArrayList<>();
+        LinkedHashSet<String> seenUrls = new LinkedHashSet<>();
 
-            List<ScoredUrl> logos = new ArrayList<>();
-            List<ScoredUrl> fanarts = new ArrayList<>();
-            List<ScoredUrl> shots = new ArrayList<>();
-            LinkedHashSet<String> seenUrls = new LinkedHashSet<>();
+        // Check up to the top 3 matching platform entries (e.g. Switch -> Windows -> Switch 2) so games whose
+        // Switch entry has 0 images (like BALL x PIT) still pull Clear Logos & Fanart from their Windows/PS5 entry!
+        for (int ci = 0; ci < Math.min(3, candidates.size()); ci++) {
+            boolean enoughHero = !wantHero || !fanarts.isEmpty();
+            boolean enoughLogo = !wantLogo || !logos.isEmpty();
+            if (enoughHero && enoughLogo) break;
+            ScoredGame g = candidates.get(ci);
+            try {
+                byte[] raw = download("https://gamesdb.launchbox-app.com/games/images/" + g.id);
+                if (raw == null) continue;
+                String html = new String(raw, StandardCharsets.UTF_8);
+                int platTie = (3 - ci) * 3;
+                Matcher im = LB_IMG_RE.matcher(html);
+                while (im.find()) {
+                    String imgUrl = im.group(1);
+                    String dt = decodeHtmlEntities(im.group(2));
+                    if (imgUrl == null || dt == null || !seenUrls.add(imgUrl)) continue;
+                    String dtl = dt.toLowerCase(Locale.ROOT);
+                    int regScore = launchBoxRegionScore(dtl) + platTie;
 
-            Matcher im = LB_IMG_RE.matcher(html);
-            while (im.find()) {
-                String imgUrl = im.group(1);
-                String dt = decodeHtmlEntities(im.group(2));
-                if (imgUrl == null || dt == null || !seenUrls.add(imgUrl)) continue;
-                String dtl = dt.toLowerCase(Locale.ROOT);
-                int regScore = launchBoxRegionScore(dtl);
-
-                if (dtl.contains("clear logo")) {
-                    logos.add(new ScoredUrl(imgUrl, regScore + (imgUrl.endsWith(".png") ? 10 : 0)));
-                } else if (dtl.contains("fanart - background")) {
-                    fanarts.add(new ScoredUrl(imgUrl, regScore));
-                } else if (dtl.contains("screenshot - gameplay")) {
-                    shots.add(new ScoredUrl(imgUrl, regScore));
+                    if (dtl.contains("clear logo")) {
+                        logos.add(new ScoredUrl(imgUrl, regScore + (imgUrl.endsWith(".png") ? 10 : 0)));
+                    } else if (dtl.contains("fanart - background")) {
+                        fanarts.add(new ScoredUrl(imgUrl, regScore));
+                    } else if (dtl.contains("screenshot - gameplay")) {
+                        shots.add(new ScoredUrl(imgUrl, regScore));
+                    }
                 }
-            }
-
-            Comparator<ScoredUrl> desc = (a, b) -> Integer.compare(b.score, a.score);
-            Collections.sort(logos, desc);
-            Collections.sort(fanarts, desc);
-            Collections.sort(shots, desc);
-
-            LaunchBoxArt out = new LaunchBoxArt();
-            for (ScoredUrl s : logos) out.clearLogos.add(s.url);
-            for (ScoredUrl s : fanarts) out.fanarts.add(s.url);
-            for (ScoredUrl s : shots) out.screenshots.add(s.url);
-            return out;
-        } catch (Throwable ignored) {
-            return null;
+            } catch (Throwable ignored) {}
         }
+
+        Comparator<ScoredUrl> desc = (a, b) -> Integer.compare(b.score, a.score);
+        Collections.sort(logos, desc);
+        Collections.sort(fanarts, desc);
+        Collections.sort(shots, desc);
+
+        LaunchBoxArt out = new LaunchBoxArt();
+        for (ScoredUrl s : logos) out.clearLogos.add(s.url);
+        for (ScoredUrl s : fanarts) out.fanarts.add(s.url);
+        for (ScoredUrl s : shots) out.screenshots.add(s.url);
+        return out;
     }
 
     private static int launchBoxRegionScore(String dtl) {
@@ -485,7 +636,7 @@ public final class LaunchArt {
                     if (id <= 0 || cand.isEmpty()) continue;
                     int sc = bestVariantScore(variants, cand);
                     String low = rawName.toLowerCase(Locale.ROOT);
-                    if (low.contains("soundtrack") || low.contains("artbook") || low.contains("season pass") || low.contains("dlc")) sc -= 35;
+                    if (low.contains("soundtrack") || low.contains("artbook") || low.contains("season pass") || low.contains("dlc") || low.contains("content pack")) sc -= 35;
                     if (low.contains("demo") && !norm(variants.get(0)).contains("demo")) sc -= 25;
                     if (sc > bestScore) { bestScore = sc; bestId = id; }
                 }
@@ -495,7 +646,6 @@ public final class LaunchArt {
         return null;
     }
 
-    /** Fetches a clean 16:9 textless gameplay screenshot from Steam Store appdetails (prefers 2nd shot to skip menus). */
     private static String findSteamScreenshotUrl(int steamId) {
         try {
             byte[] raw = download("https://store.steampowered.com/api/appdetails?appids=" + steamId + "&filters=screenshots");
@@ -546,7 +696,6 @@ public final class LaunchArt {
                 }
                 if (bestPage == null || bestPageScore < 68) continue;
 
-                // 1. Try Wikidata P154 (structured official logo property) + article image list in ONE query!
                 String pageUrl = "https://en.wikipedia.org/w/api.php?action=query&titles="
                         + URLEncoder.encode(bestPage, "UTF-8")
                         + "&prop=pageprops|images&ppprop=wikibase_item&imlimit=100&format=json";
@@ -562,7 +711,6 @@ public final class LaunchArt {
                     JSONObject page = pages.optJSONObject(pk.next());
                     if (page == null) continue;
 
-                    // Check Wikidata P154 first
                     JSONObject pp = page.optJSONObject("pageprops");
                     String qid = pp != null ? pp.optString("wikibase_item", "") : "";
                     if (!qid.isEmpty()) {
@@ -574,7 +722,6 @@ public final class LaunchArt {
                         }
                     }
 
-                    // Fall back to article's embedded images (up to 100 images!)
                     JSONArray imgs = page.optJSONArray("images");
                     if (imgs == null) continue;
                     String bestFile = null;
@@ -719,12 +866,8 @@ public final class LaunchArt {
         return null;
     }
 
-    // ---- Image validation, trimming, and high-quality optimization ----
+    // ---- Image validation, trimming, and optimization ----
 
-    /**
-     * Validates a candidate hero wallpaper (must be crisp landscape >= 640x320, aspect >= 1.15),
-     * caps huge >1920px images to fast 1920px JPEG 90, and rejects vertical box art or tiny thumbnails.
-     */
     private static byte[] processHeroBytes(byte[] data) {
         if (data == null || data.length < 2048) return null;
         try {
@@ -734,7 +877,7 @@ public final class LaunchArt {
             int w = bounds.outWidth, h = bounds.outHeight;
             if (w < 640 || h < 320) return null;
             float aspect = w / (float) h;
-            if (aspect < 1.15f) return null; // reject square covers & portrait art
+            if (aspect < 1.15f) return null;
 
             if (w <= MAX_HERO_W && data.length <= 1500 * 1024 && isJpeg(data)) {
                 return data;
@@ -767,11 +910,6 @@ public final class LaunchArt {
         }
     }
 
-    /**
-     * Validates a candidate transparent marquee logo (rejects opaque box art, rejects near-empty images),
-     * tightly trims excess transparent margins so every game's marquee renders at a bold, uniform scale,
-     * and re-encodes as crisp lossless PNG.
-     */
     private static byte[] processLogoBytes(byte[] data) {
         if (data == null || data.length < 256) return null;
         try {
@@ -797,7 +935,6 @@ public final class LaunchArt {
                 int[] px = new int[w * h];
                 bmp.getPixels(px, 0, w, 0, 0, w, h);
 
-                // Verify genuine alpha transparency on outer border (rejects opaque rectangular box art)
                 int[] edgeSamples = {
                         px[0], px[w - 1], px[(h - 1) * w], px[h * w - 1],
                         px[w / 2], px[(h - 1) * w + w / 2],
@@ -809,7 +946,6 @@ public final class LaunchArt {
                 }
                 if (transparentEdges < 2) return null;
 
-                // Compute tight non-transparent bounding box & verify sufficient visible ink
                 int minX = w, minY = h, maxX = -1, maxY = -1;
                 int opaqueCount = 0;
                 for (int y = 0; y < h; y++) {
@@ -829,10 +965,8 @@ public final class LaunchArt {
                 int cw = maxX - minX + 1;
                 int ch = maxY - minY + 1;
                 if (cw < 64 || ch < 20) return null;
-                float fillRatio = opaqueCount / (float) (cw * ch);
-                if (fillRatio < 0.02f) return null; // reject blank/corrupt specks
+                if (opaqueCount / (float) (cw * ch) < 0.02f) return null;
 
-                // Add 2 px anti-alias safety margin
                 int x0 = Math.max(0, minX - 2);
                 int y0 = Math.max(0, minY - 2);
                 int x1 = Math.min(w, maxX + 3);
@@ -882,12 +1016,8 @@ public final class LaunchArt {
         if (stripped.length() >= 3) set.add(stripped);
         int colon = stripped.indexOf(':');
         if (colon > 2) {
-            String mainPart = stripped.substring(0, colon).trim();
             String subPart = stripped.substring(colon + 1).trim();
             if (subPart.length() >= 5) set.add(subPart);
-            if (mainPart.length() >= 4 && !mainPart.equalsIgnoreCase("the legend of zelda")) {
-                // Only add base prefix if it isn't a generic franchise stem
-            }
         }
         return new ArrayList<>(set);
     }
@@ -896,7 +1026,7 @@ public final class LaunchArt {
         int best = 0;
         for (int i = 0; i < variants.size(); i++) {
             int sc = matchScore(norm(variants.get(i)), cand);
-            if (i > 0) sc -= 4; // slightly prefer exact full title match over stripped variant
+            if (i > 0) sc -= 4;
             if (sc > best) best = sc;
         }
         return best;
@@ -948,7 +1078,6 @@ public final class LaunchArt {
         return true;
     }
 
-    /** Strict numeral-aware 0..100 title similarity score so sequels (e.g. 2 vs 3, 8 vs 7) never mismatch. */
     private static int matchScore(String want, String cand) {
         if (want.isEmpty() || cand.isEmpty()) return 0;
         if (want.equals(cand)) return 100;
@@ -956,7 +1085,6 @@ public final class LaunchArt {
         String[] wt = want.split(" ");
         String[] ct = cand.split(" ");
 
-        // Penalize mismatched numbers heavily (e.g. "mario kart 8" must NOT match "mario kart 7")
         int numPenalty = 0;
         for (String w : wt) {
             if (isNumericToken(w) && !containsToken(ct, w)) numPenalty += 38;
@@ -1010,6 +1138,10 @@ public final class LaunchArt {
     // ---- HTTP & Disk I/O ----
 
     private static byte[] download(String urlStr) {
+        return downloadWithBearer(urlStr, null);
+    }
+
+    private static byte[] downloadWithBearer(String urlStr, String bearerToken) {
         if (urlStr == null || urlStr.isEmpty()) return null;
         HttpURLConnection conn = null;
         try {
@@ -1020,6 +1152,9 @@ public final class LaunchArt {
                 conn.setReadTimeout(TIMEOUT_MS);
                 conn.setInstanceFollowRedirects(false);
                 conn.setRequestProperty("User-Agent", USER_AGENT);
+                if (bearerToken != null && !bearerToken.isEmpty() && cur.startsWith(SGDB_API)) {
+                    conn.setRequestProperty("Authorization", "Bearer " + bearerToken);
+                }
                 int code = conn.getResponseCode();
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                     String loc = conn.getHeaderField("Location");

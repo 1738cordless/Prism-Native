@@ -220,10 +220,10 @@ public final class BottomScreen {
             return;
         }
         long now = SystemClock.uptimeMillis();
-        boolean rested = now - lastExplainAt > 250;
+        boolean rested = now - lastExplainAt > 140;
         lastExplainAt = now;
         pendingExplain = () -> { pendingExplain = null; explain = e; show(); };
-        if (rested) pendingExplain.run(); else UI.postDelayed(pendingExplain, 90);
+        if (rested) pendingExplain.run(); else UI.postDelayed(pendingExplain, 45);
     }
 
     private static Explain pageExplain;   // what a page of the app over Home (UpdatePage) says here
@@ -287,7 +287,7 @@ public final class BottomScreen {
         focused = titleId;
         boolean same = hover != null && titleId.equalsIgnoreCase(hover.titleId);
         long now = SystemClock.uptimeMillis();
-        boolean rested = same || now - lastHoverAt > 180;
+        boolean rested = same || now - lastHoverAt > 150;
         lastHoverAt = now;
         pendingHover = () -> {
             pendingHover = null;
@@ -299,7 +299,7 @@ public final class BottomScreen {
             hover = h;
             if (showing() || (PeanutsPrefs.bottomScreen(a) && secondDisplay(a) != null)) show();
         };
-        if (rested) pendingHover.run(); else UI.postDelayed(pendingHover, 55);
+        if (rested) pendingHover.run(); else UI.postDelayed(pendingHover, 40);
     }
 
     /** Switch Home focus left game tiles (All Software button, dock icons, user profile): transitions cleanly to Switch context state. */

@@ -37,7 +37,7 @@ final class QlaunchSettings {
     // These rows have a short current value, not an explanation, warning or status badge.
     private static final Set<String> INLINE = Set.of("GPU driver", "Frame rate cap", "Upscaler", "FSR sharpness",
             "CRT filter", "Dynamic resolution", "Accent color", "Color mode", "Background pattern", "Cover style",
-            "Focus indicator", "Grid density", "UI sound volume");
+            "Focus indicator", "Grid density", "UI sound volume", "SteamGridDB API key");
 
     private final Activity a;
     private final boolean dark;

@@ -295,7 +295,7 @@ public final class QlaunchBuilding {
         }
         displayPage.addView(settingsInfoRow(
                 "Automatic Completion",
-                "When a build finishes, the software moves to the Switch HOME Menu automatically and is ready to play."));
+                "When a build finishes, the software moves to Prism Home automatically and is ready to play."));
         sections.add(new Section("display", "Display & Power", displayPage, true));
 
         FrameLayout host = new FrameLayout(a);

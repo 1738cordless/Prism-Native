@@ -63,6 +63,20 @@ public final class AppearanceSettings {
         focusRow.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> pickFocus(a)));
         card.addView(focusRow.view);
 
+        final PUi.Setting[] sgdbHolder = new PUi.Setting[1];
+        PUi.Setting sgdbRow = new PUi.Setting(a, "", "SteamGridDB API key", null)
+                .value(sgdbKeySummary(a))
+                .chevron(a);
+        sgdbRow.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> editSteamGridDbKey(a, sgdbHolder[0])));
+        sgdbHolder[0] = sgdbRow;
+        card.addView(sgdbRow.view);
+
+        PUi.Setting rescrapeRow = new PUi.Setting(a, "", "Re-scrape artwork", null)
+                .value("Clear cached backgrounds & logos and fetch fresh artwork")
+                .chevron(a);
+        rescrapeRow.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> rescrapeArtwork(a)));
+        card.addView(rescrapeRow.view);
+
         PUi.Setting densityRow = new PUi.Setting(a, "", "Grid density", null)
                 .value(OnyxTheme.density(a).label)
                 .chevron(a);
@@ -163,6 +177,146 @@ public final class AppearanceSettings {
         sld.addState(new int[]{android.R.attr.state_focused}, OnyxDrawables.focusFrame(a, radiusDp));
         sld.addState(new int[]{}, new android.graphics.drawable.ColorDrawable(0));
         return sld;
+    }
+
+    private static String sgdbKeySummary(Activity a) {
+        String k = dev.peanuts.PeanutsPrefs.steamGridDbKey(a);
+        if (k == null || k.isEmpty()) return "Not set";
+        String tail = k.length() >= 4 ? k.substring(k.length() - 4) : k;
+        return "Connected (\u2022\u2022\u2022\u2022" + tail + ")";
+    }
+
+    private static void editSteamGridDbKey(Activity a, PUi.Setting row) {
+        boolean dark = OnyxTheme.dark(a);
+        int bgSurf = dark ? 0xFF262626 : 0xFFF5F5F5;
+        int ink = dark ? 0xFFF7F7F7 : 0xFF222222;
+        int quiet = dark ? 0xFFB8B8B8 : 0xFF646464;
+        int accent = OnyxTheme.accentColor(a);
+
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = PUi.dp(a, 20);
+        box.setPadding(pad, PUi.dp(a, 14), pad, PUi.dp(a, 6));
+
+        TextView intro = new TextView(a);
+        intro.setText("Add a free SteamGridDB API key for crisp textless hero backgrounds and transparent logos across Switch 1, Switch 2, and indie games.");
+        intro.setTypeface(OnyxTheme.switchFont(a));
+        intro.setTextSize(13.5f);
+        intro.setTextColor(ink);
+        intro.setLineSpacing(0f, 1.25f);
+        box.addView(intro, PUi.fill());
+
+        TextView urlHint = new TextView(a);
+        urlHint.setText("Get a free key at: steamgriddb.com/profile/preferences/api");
+        urlHint.setTypeface(OnyxTheme.switchFont(a));
+        urlHint.setTextSize(12f);
+        urlHint.setTextColor(accent);
+        PUi.add(box, urlHint, 8);
+
+        android.widget.EditText input = new android.widget.EditText(a);
+        input.setSingleLine(true);
+        input.setHint("Paste SteamGridDB API key");
+        input.setText(dev.peanuts.PeanutsPrefs.steamGridDbKey(a));
+        input.setSelection(input.getText().length());
+        input.setTypeface(android.graphics.Typeface.MONOSPACE);
+        input.setTextSize(13.5f);
+        input.setTextColor(ink);
+        input.setHintTextColor(quiet);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        int inPadH = PUi.dp(a, 14), inPadV = PUi.dp(a, 12);
+        input.setPadding(inPadH, inPadV, inPadH, inPadV);
+        GradientDrawable fieldBg = new GradientDrawable();
+        fieldBg.setColor(bgSurf);
+        fieldBg.setCornerRadius(PUi.dp(a, 6));
+        fieldBg.setStroke(PUi.dp(a, 1.5f), accent);
+        input.setBackground(fieldBg);
+        PUi.add(box, input, 14);
+
+        TextView status = new TextView(a);
+        status.setTypeface(OnyxTheme.switchFont(a));
+        status.setTextSize(12.5f);
+        status.setTextColor(quiet);
+        status.setText(dev.peanuts.PeanutsPrefs.steamGridDbKey(a).isEmpty()
+                ? "Stored locally on device and never written to logs."
+                : "Key saved. Tap Test & Save to verify or replace it.");
+        PUi.add(box, status, 10);
+
+        AlertDialog.Builder b = PUi.sheet(a, "SteamGridDB API key", box)
+                .setPositiveButton("Test & Save", null)
+                .setNegativeButton("Cancel", null);
+        if (!dev.peanuts.PeanutsPrefs.steamGridDbKey(a).isEmpty()) {
+            b.setNeutralButton("Clear key", (dlg, w) -> {
+                dev.peanuts.PeanutsPrefs.steamGridDbKey(a, "");
+                if (row != null) row.value(sgdbKeySummary(a));
+                OnyxSounds.playClick(a);
+                android.widget.Toast.makeText(a, "SteamGridDB API key cleared", android.widget.Toast.LENGTH_SHORT).show();
+            });
+        }
+        AlertDialog d = b.create();
+        OnyxTheme.styleDialog(d);
+        d.show();
+
+        android.widget.Button saveBtn = d.getButton(AlertDialog.BUTTON_POSITIVE);
+        if (saveBtn != null) {
+            saveBtn.setOnClickListener(v -> {
+                String key = input.getText() == null ? "" : input.getText().toString().trim();
+                if (key.isEmpty()) {
+                    dev.peanuts.PeanutsPrefs.steamGridDbKey(a, "");
+                    if (row != null) row.value(sgdbKeySummary(a));
+                    d.dismiss();
+                    return;
+                }
+                saveBtn.setEnabled(false);
+                status.setTextColor(accent);
+                status.setText("Verifying key with SteamGridDB\u2026");
+                new Thread(() -> {
+                    int code = dev.peanuts.ui.LaunchArt.testSteamGridDbKey(key);
+                    a.runOnUiThread(() -> {
+                        if (!d.isShowing()) return;
+                        saveBtn.setEnabled(true);
+                        if (code == 200) {
+                            dev.peanuts.PeanutsPrefs.steamGridDbKey(a, key);
+                            dev.peanuts.ui.LaunchArt.clearAllCache(a);
+                            if (row != null) row.value(sgdbKeySummary(a));
+                            OnyxSounds.playClick(a);
+                            d.dismiss();
+                            android.widget.Toast.makeText(a, "SteamGridDB connected — artwork will refresh automatically", android.widget.Toast.LENGTH_LONG).show();
+                        } else if (code == 401 || code == 403) {
+                            status.setTextColor(0xFFE53935);
+                            status.setText("Invalid API key (HTTP " + code + "). Check the key and try again.");
+                        } else {
+                            // Offline or transient network error: still allow saving so user isn't blocked offline
+                            dev.peanuts.PeanutsPrefs.steamGridDbKey(a, key);
+                            if (row != null) row.value(sgdbKeySummary(a));
+                            OnyxSounds.playClick(a);
+                            d.dismiss();
+                            android.widget.Toast.makeText(a, "Key saved (could not reach SteamGridDB right now)", android.widget.Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }, "prism-sgdb-test").start();
+            });
+        }
+        input.post(input::requestFocus);
+    }
+
+    private static void rescrapeArtwork(Activity a) {
+        AlertDialog d = new AlertDialog.Builder(a)
+                .setTitle("Re-scrape artwork")
+                .setMessage("Clears all cached scraped backgrounds and marquee logos so every title fetches fresh textless art when hovered. Custom banners you chose yourself are kept.")
+                .setPositiveButton("Re-scrape now", (dlg, w) -> {
+                    OnyxSounds.playClick(a);
+                    new Thread(() -> {
+                        int cleared = dev.peanuts.ui.LaunchArt.clearAllCache(a);
+                        a.runOnUiThread(() -> android.widget.Toast.makeText(
+                                a,
+                                cleared > 0 ? "Cleared artwork for " + cleared + " titles — refreshing on hover" : "Artwork cache cleared",
+                                android.widget.Toast.LENGTH_SHORT).show());
+                    }, "prism-art-clear").start();
+                })
+                .setNegativeButton("Cancel", null)
+                .create();
+        OnyxTheme.styleDialog(d);
+        d.show();
     }
 
     private static void apply(Activity a) {
