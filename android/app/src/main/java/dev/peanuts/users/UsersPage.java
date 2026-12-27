@@ -70,6 +70,7 @@ public final class UsersPage {
     public static UsersPage fill(Activity a, LinearLayout col, boolean wide, View tail) {
         UsersPage p = new UsersPage(a, col, wide, (key, view) -> {
             if (!Bottom.onSecondScreen(a)) return;   // one screen: the chosen user's box is in the page already
+            if (!col.isAttachedToWindow() || !col.isShown()) return;   // never hijack the bottom screen when another Settings tab is active
             dev.peanuts.ui.BottomScreen.Explain e = new dev.peanuts.ui.BottomScreen.Explain();
             e.key = key;
             e.view = view::build;
@@ -78,7 +79,7 @@ public final class UsersPage {
         p.tail = tail;
         p.refresh();
         // on the window's observer only while col is in it: added there for good, every Settings laid out again left one more (and its page) behind
-        android.view.ViewTreeObserver.OnWindowFocusChangeListener focus = has -> { if (has && col.isAttachedToWindow()) p.refresh(); };
+        android.view.ViewTreeObserver.OnWindowFocusChangeListener focus = has -> { if (has && col.isAttachedToWindow() && col.isShown()) p.refresh(); };
         col.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) { v.getViewTreeObserver().addOnWindowFocusChangeListener(focus); }
             @Override public void onViewDetachedFromWindow(View v) { v.getViewTreeObserver().removeOnWindowFocusChangeListener(focus); }
@@ -112,8 +113,10 @@ public final class UsersPage {
             if (tail.getParent() instanceof ViewGroup) ((ViewGroup) tail.getParent()).removeView(tail);
             PUi.add(col, tail, 0);   // its first heading has the gap between groups
         }
-        if (focus != null) { View f = focus; f.post(f::requestFocus); }
-        sink.show("users:" + focused, this::view);
+        if (col.isShown()) {
+            if (focus != null) { View f = focus; f.post(f::requestFocus); }
+            sink.show("users:" + focused, this::view);
+        }
     }
 
     private UsersPort.User find(String uid) { for (UsersPort.User u : users) if (u.uid.equals(uid)) return u; return null; }
