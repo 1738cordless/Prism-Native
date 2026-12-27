@@ -101,7 +101,7 @@ public final class GamePictures {
         LinearLayout card = PUi.add(body, PUi.listCard(a), 6);
         String gameName = resolveGameName(a, id);
         boolean hasKey = !PeanutsPrefs.steamGridDbKey(a).isEmpty();
-        String sgNote = hasKey ? "SteamGridDB or device photo" : "Device photo (add SteamGridDB key to scrape)";
+        String sgNote = hasKey ? "SteamGridDB, LaunchBox DB, Steam & Web, or device" : "LaunchBox DB, Steam & Web, or device photo";
 
         final PUi.Setting[] coverRef = new PUi.Setting[1];
         final PUi.Setting[] bannerRef = new PUi.Setting[1];
@@ -184,8 +184,8 @@ public final class GamePictures {
         card.post(refreshInPlace);
 
         PUi.add(body, PUi.small(a, hasKey
-                ? "Browse SteamGridDB covers, textless backgrounds, and transparent logos or choose your own photos from this device."
-                : "Choose your own photos from this device, or add a free SteamGridDB API key in Settings › Appearance › Artwork & Scraper to browse & scrape artwork."), 6);
+                ? "Browse SteamGridDB, LaunchBox DB, and Steam & Web for covers, textless backgrounds, and transparent logos, or pick a photo from this device."
+                : "Browse LaunchBox DB and Steam & Web for free, pick a photo from this device, or add a free SteamGridDB API key in Settings › Appearance."), 6);
     }
 
     /** Adds a crisp rounded preview thumbnail right before the row's trailing chevron. */

@@ -58,7 +58,7 @@ final class BottomShowcaseView extends FrameLayout {
             return Math.max(1, value.getByteCount() / 1024);
         }
     };
-    private static final LruCache<String, Bitmap> LOGO_CACHE = new LruCache<String, Bitmap>(6 * 1024) {
+    private static final LruCache<String, Bitmap> LOGO_CACHE = new LruCache<String, Bitmap>(16 * 1024) {
         @Override protected int sizeOf(String key, Bitmap value) {
             return Math.max(1, value.getByteCount() / 1024);
         }
@@ -87,6 +87,7 @@ final class BottomShowcaseView extends FrameLayout {
     private int bgAnimGen = 0;
     private int currentArtRank = ART_NONE;
     private boolean currentHasLogo = false;
+    private boolean waitingForDiskLogo = false;
     private boolean darkOverArt = false;
     private boolean stopped = false;
 
@@ -200,17 +201,37 @@ final class BottomShowcaseView extends FrameLayout {
 
         boolean hasLogo = memLogo != null && !memLogo.isRecycled();
         currentHasLogo = hasLogo;
+        waitingForDiskLogo = false;
         if (hasLogo) {
             crossfadeMarquee(memLogo, h.name, darkOverArt, anim);
         } else {
-            // If a logo PNG is already cached on disk, avoid flashing fallback title words while it decodes (~10 ms)
+            // If a logo PNG is already cached on disk, hold off showing fallback title words while it decodes (~10 ms)
             File diskLogo = LaunchArt.logoFile(getContext(), tid);
-            boolean hasDiskLogo = diskLogo != null && diskLogo.isFile() && diskLogo.length() > 0;
+            boolean hasDiskLogo = diskLogo != null && diskLogo.isFile() && diskLogo.length() > 512;
             if (hasDiskLogo) {
+                waitingForDiskLogo = true;
                 MarqueeSlot curSlot = marqueeSlots[activeMarqueeSlot];
+                final int outGen = ++curSlot.gen;
                 curSlot.root.animate().cancel();
-                curSlot.root.setAlpha(0f);
-                curSlot.root.setVisibility(View.GONE);
+                curSlot.logoView.animate().cancel();
+                curSlot.titleView.animate().cancel();
+                if (anim && curSlot.root.getVisibility() == View.VISIBLE && curSlot.root.getAlpha() > 0.02f) {
+                    curSlot.root.animate()
+                            .alpha(0f)
+                            .setDuration(MARQUEE_OUT_MS)
+                            .setInterpolator(SWITCH_EASE)
+                            .withLayer()
+                            .withEndAction(() -> {
+                                if (curSlot.gen == outGen) {
+                                    curSlot.root.setVisibility(View.GONE);
+                                    curSlot.clearLogo();
+                                }
+                            }).start();
+                } else {
+                    curSlot.root.setAlpha(0f);
+                    curSlot.root.setVisibility(View.GONE);
+                    curSlot.clearLogo();
+                }
             } else {
                 crossfadeMarquee(null, h.name, darkOverArt, anim);
             }
@@ -361,7 +382,16 @@ final class BottomShowcaseView extends FrameLayout {
                     }
                     if (readyLogo != null && !currentHasLogo) {
                         currentHasLogo = true;
-                        upgradeMarqueeToLogo(readyLogo, Motion.on() && isShown());
+                        boolean wasWaiting = waitingForDiskLogo;
+                        waitingForDiskLogo = false;
+                        if (wasWaiting || marqueeSlots[activeMarqueeSlot].root.getVisibility() != View.VISIBLE) {
+                            crossfadeMarquee(readyLogo, h.name, darkOverArt, Motion.on() && isShown());
+                        } else {
+                            upgradeMarqueeToLogo(readyLogo, Motion.on() && isShown());
+                        }
+                    } else if (readyLogo == null && waitingForDiskLogo && !currentHasLogo) {
+                        waitingForDiskLogo = false;
+                        crossfadeMarquee(null, h.name, darkOverArt, Motion.on() && isShown());
                     }
                 });
             }
@@ -389,7 +419,13 @@ final class BottomShowcaseView extends FrameLayout {
                         }
                         if (fetchedLogo != null && !fetchedLogo.isRecycled() && !currentHasLogo) {
                             currentHasLogo = true;
-                            upgradeMarqueeToLogo(fetchedLogo, Motion.on() && isShown());
+                            boolean wasWaiting = waitingForDiskLogo;
+                            waitingForDiskLogo = false;
+                            if (wasWaiting || marqueeSlots[activeMarqueeSlot].root.getVisibility() != View.VISIBLE) {
+                                crossfadeMarquee(fetchedLogo, h.name, darkOverArt, Motion.on() && isShown());
+                            } else {
+                                upgradeMarqueeToLogo(fetchedLogo, Motion.on() && isShown());
+                            }
                         }
                     });
                 });
@@ -539,8 +575,14 @@ final class BottomShowcaseView extends FrameLayout {
     private void upgradeMarqueeToLogo(Bitmap logo, boolean animate) {
         MarqueeSlot cur = marqueeSlots[activeMarqueeSlot];
         final int curGen = ++cur.gen;
+        cur.root.animate().cancel();
         cur.logoView.animate().cancel();
         cur.titleView.animate().cancel();
+        cur.root.setVisibility(View.VISIBLE);
+        cur.root.setAlpha(1f);
+        cur.root.setTranslationY(0f);
+        cur.root.setScaleX(1f);
+        cur.root.setScaleY(1f);
         cur.logoView.setImageBitmap(logo);
         cur.logoView.setVisibility(View.VISIBLE);
         if (animate) {

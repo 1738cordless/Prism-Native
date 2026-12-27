@@ -54,7 +54,7 @@ public final class LaunchArt {
     private LaunchArt() {}
 
     private static final String TAG = "LaunchArt";
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.17";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.18";
     private static final String SGDB_API = "https://www.steamgriddb.com/api/v2";
     private static final long RETRY_PARTIAL_MS = 15L * 60L * 1000L;
     private static final long RETRY_COMPLETE_MS = 30L * 24L * 3600L * 1000L;
@@ -109,6 +109,219 @@ public final class LaunchArt {
             }
         } catch (Throwable ignored) {}
         return out;
+    }
+
+    /**
+     * Free, no-API-key browsable LaunchBox GamesDB gallery ("grids", "heroes", or "logos") for a game title.
+     * Merges top matching Switch / Switch 2 / PC / console entries and ranks images by region and artwork type.
+     */
+    public static List<SgdbItem> searchLaunchBoxGallery(String gameName, String kind, boolean isSwitch2) {
+        if (gameName == null || gameName.trim().isEmpty()) return Collections.emptyList();
+        List<String> variants = searchVariants(cleanName(gameName));
+        if (variants.isEmpty()) return Collections.emptyList();
+
+        List<ScoredGame> candidates = new ArrayList<>();
+        LinkedHashSet<String> seenIds = new LinkedHashSet<>();
+        for (int vi = 0; vi < Math.min(3, variants.size()); vi++) {
+            String q = variants.get(vi);
+            try {
+                String url = "https://gamesdb.launchbox-app.com/games/results/" + encodePathSegment(q);
+                byte[] raw = download(url);
+                if (raw == null) continue;
+                String html = new String(raw, StandardCharsets.UTF_8);
+                Matcher m = LB_CARD_RE.matcher(html);
+                int seen = 0;
+                while (m.find() && seen < 28) {
+                    seen++;
+                    String gid = m.group(1);
+                    String inner = m.group(2);
+                    if (gid == null || inner == null || !seenIds.add(gid)) continue;
+                    String flat = HTML_TAG_RE.matcher(inner).replaceAll("\n");
+                    String[] lines = flat.split("\n");
+                    String cardTitle = null;
+                    String cardPlatform = "";
+                    StringBuilder rest = new StringBuilder();
+                    for (String ln : lines) {
+                        String t = decodeHtmlEntities(ln).trim();
+                        if (t.isEmpty()) continue;
+                        if (cardTitle == null) cardTitle = t;
+                        else if (cardPlatform.isEmpty() && !t.equalsIgnoreCase("Add to collection")) cardPlatform = t;
+                        else rest.append(' ').append(t);
+                    }
+                    if (cardTitle == null) continue;
+                    int titleScore = bestVariantScore(variants, norm(cardTitle));
+                    if (titleScore < 64) continue;
+                    String platLow = cardPlatform.toLowerCase(Locale.ROOT);
+                    String metaLow = (cardTitle + " " + rest).toLowerCase(Locale.ROOT);
+                    int bonus = 0;
+                    if (isSwitch2 && platLow.contains("switch 2")) bonus += 24;
+                    else if (!isSwitch2 && platLow.equals("nintendo switch")) bonus += 20;
+                    else if (platLow.contains("switch")) bonus += 16;
+                    else if (platLow.contains("windows") || platLow.contains("playstation 5") || platLow.contains("playstation 4")) bonus += 12;
+                    if (metaLow.contains("rom hack") || metaLow.contains("homebrew") || metaLow.contains("fan game")) bonus -= 55;
+                    if (metaLow.contains("demake") || metaLow.contains("prototype") || metaLow.contains("soundtrack")) bonus -= 45;
+                    if (metaLow.contains("released")) bonus += 6;
+                    int total = titleScore + bonus;
+                    if (total >= 68) candidates.add(new ScoredGame(gid, total));
+                }
+                if (candidates.size() >= 4) break;
+            } catch (Throwable ignored) {}
+        }
+        if (candidates.isEmpty()) return Collections.emptyList();
+        Collections.sort(candidates, (a, b) -> Integer.compare(b.score, a.score));
+
+        List<ScoredUrl> found = new ArrayList<>();
+        LinkedHashSet<String> seenUrls = new LinkedHashSet<>();
+        for (int ci = 0; ci < Math.min(3, candidates.size()); ci++) {
+            ScoredGame g = candidates.get(ci);
+            try {
+                byte[] raw = download("https://gamesdb.launchbox-app.com/games/images/" + g.id);
+                if (raw == null) continue;
+                String html = new String(raw, StandardCharsets.UTF_8);
+                int platTie = (3 - ci) * 4;
+                Matcher im = LB_IMG_RE.matcher(html);
+                while (im.find()) {
+                    String imgUrl = im.group(1);
+                    String dt = decodeHtmlEntities(im.group(2));
+                    if (imgUrl == null || dt == null || !seenUrls.add(imgUrl)) continue;
+                    String dtl = dt.toLowerCase(Locale.ROOT);
+                    int regScore = launchBoxRegionScore(dtl) + platTie;
+                    if ("grids".equals(kind)) {
+                        if (dtl.contains("box - front")) found.add(new ScoredUrl(imgUrl, regScore + 30));
+                        else if (dtl.contains("fanart - box - front")) found.add(new ScoredUrl(imgUrl, regScore + 22));
+                        else if (dtl.contains("box - 3d")) found.add(new ScoredUrl(imgUrl, regScore + 12));
+                    } else if ("heroes".equals(kind)) {
+                        if (dtl.contains("fanart - background")) found.add(new ScoredUrl(imgUrl, regScore + 35));
+                        else if (dtl.contains("screenshot - gameplay")) found.add(new ScoredUrl(imgUrl, regScore + 18));
+                        else if (dtl.contains("banner")) found.add(new ScoredUrl(imgUrl, regScore + 8));
+                    } else if ("logos".equals(kind)) {
+                        if (dtl.contains("clear logo")) found.add(new ScoredUrl(imgUrl, regScore + (imgUrl.endsWith(".png") ? 15 : 0)));
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+        Collections.sort(found, (a, b) -> Integer.compare(b.score, a.score));
+        List<SgdbItem> out = new ArrayList<>();
+        for (int i = 0; i < Math.min(24, found.size()); i++) {
+            String u = found.get(i).url;
+            out.add(new SgdbItem(u, u));
+        }
+        return out;
+    }
+
+    /**
+     * Free, no-API-key browsable Steam Store CDN + Wikimedia Commons gallery ("grids", "heroes", or "logos").
+     */
+    public static List<SgdbItem> searchSteamWebGallery(String gameName, String kind) {
+        if (gameName == null || gameName.trim().isEmpty()) return Collections.emptyList();
+        List<String> variants = searchVariants(cleanName(gameName));
+        if (variants.isEmpty()) return Collections.emptyList();
+
+        List<SgdbItem> out = new ArrayList<>();
+        LinkedHashSet<String> seen = new LinkedHashSet<>();
+
+        Integer steamId = findSteamAppId(variants);
+        if (steamId != null) {
+            String base = "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + steamId + "/";
+            if ("grids".equals(kind)) {
+                String[] cands = {
+                        base + "library_600x900_2x.jpg",
+                        base + "library_600x900.jpg",
+                        base + "capsule_616x353.jpg",
+                        base + "header.jpg"
+                };
+                for (String u : cands) {
+                    if (urlExists(u) && seen.add(u)) out.add(new SgdbItem(u, u));
+                }
+            } else if ("heroes".equals(kind)) {
+                String[] heroes = { base + "library_hero_2x.jpg", base + "library_hero.jpg" };
+                for (String u : heroes) {
+                    if (urlExists(u) && seen.add(u)) out.add(new SgdbItem(u, u));
+                }
+                // Add HD Steam gameplay screenshots
+                try {
+                    byte[] raw = download("https://store.steampowered.com/api/appdetails?appids=" + steamId + "&filters=screenshots");
+                    if (raw != null) {
+                        JSONObject root = new JSONObject(new String(raw, StandardCharsets.UTF_8));
+                        JSONObject entry = root.optJSONObject(String.valueOf(steamId));
+                        JSONObject data = entry != null && entry.optBoolean("success", false) ? entry.optJSONObject("data") : null;
+                        JSONArray shots = data != null ? data.optJSONArray("screenshots") : null;
+                        if (shots != null) {
+                            for (int i = 0; i < Math.min(12, shots.length()); i++) {
+                                JSONObject sh = shots.optJSONObject(i);
+                                if (sh == null) continue;
+                                String full = sh.optString("path_full", "");
+                                String thumb = sh.optString("path_thumbnail", full);
+                                if (!full.isEmpty() && seen.add(full)) out.add(new SgdbItem(thumb.isEmpty() ? full : thumb, full));
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            } else if ("logos".equals(kind)) {
+                String[] logos = { base + "logo_2x.png", base + "logo.png" };
+                for (String u : logos) {
+                    if (urlExists(u) && seen.add(u)) out.add(new SgdbItem(u, u));
+                }
+            }
+        }
+
+        if ("logos".equals(kind)) {
+            String wikiLogo = findWikipediaOrWikidataLogoUrl(variants);
+            if (wikiLogo != null && seen.add(wikiLogo)) out.add(new SgdbItem(wikiLogo, wikiLogo));
+            // Browse multiple Wikimedia Commons / Wikipedia logo hits
+            String[] hosts = { "https://commons.wikimedia.org/w/api.php", "https://en.wikipedia.org/w/api.php" };
+            String q = variants.get(0);
+            String want = norm(q);
+            for (String host : hosts) {
+                if (out.size() >= 18) break;
+                try {
+                    String url = host + "?action=query&generator=search&gsrnamespace=6&gsrsearch="
+                            + URLEncoder.encode(q + " logo", "UTF-8")
+                            + "&gsrlimit=12&prop=imageinfo&iiprop=url|mime&iiurlwidth=640&format=json";
+                    byte[] raw = download(url);
+                    if (raw == null) continue;
+                    JSONObject root = new JSONObject(new String(raw, StandardCharsets.UTF_8));
+                    JSONObject query = root.optJSONObject("query");
+                    JSONObject pages = query != null ? query.optJSONObject("pages") : null;
+                    if (pages == null) continue;
+                    Iterator<String> keys = pages.keys();
+                    while (keys.hasNext() && out.size() < 18) {
+                        JSONObject p = pages.optJSONObject(keys.next());
+                        if (p == null) continue;
+                        String t = p.optString("title", "");
+                        String tl = t.toLowerCase(Locale.ROOT);
+                        if (!tl.contains("logo") && !tl.contains("wordmark") && !tl.contains("title")) continue;
+                        if (isBadLogoFile(tl, want)) continue;
+                        JSONArray iiArr = p.optJSONArray("imageinfo");
+                        JSONObject ii = iiArr != null && iiArr.length() > 0 ? iiArr.optJSONObject(0) : null;
+                        if (ii == null) continue;
+                        String mime = ii.optString("mime", "").toLowerCase(Locale.ROOT);
+                        if (!mime.contains("png") && !mime.contains("svg")) continue;
+                        String imgUrl = ii.optString("thumburl", "");
+                        if (imgUrl.isEmpty()) imgUrl = ii.optString("url", "");
+                        if (!imgUrl.isEmpty() && seen.add(imgUrl)) out.add(new SgdbItem(imgUrl, imgUrl));
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }
+        return out;
+    }
+
+    private static boolean urlExists(String urlStr) {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(urlStr).openConnection();
+            conn.setRequestMethod("HEAD");
+            conn.setConnectTimeout(3000);
+            conn.setReadTimeout(3000);
+            conn.setRequestProperty("User-Agent", USER_AGENT);
+            int code = conn.getResponseCode();
+            return code >= 200 && code < 300;
+        } catch (Throwable ignored) {
+            return false;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private static final Pattern LB_CARD_RE = Pattern.compile(

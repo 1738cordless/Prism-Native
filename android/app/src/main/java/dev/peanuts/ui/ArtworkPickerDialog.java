@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Handler;
@@ -22,6 +21,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -31,11 +31,13 @@ import dev.onyx.ui.OnyxTheme;
 import dev.peanuts.PeanutsPrefs;
 
 /**
- * Switch-inspired, 100% controller-navigable Per-Game Artwork Picker for Game Options:
+ * Switch-inspired, 100% controller-navigable Per-Game Multi-Source Artwork Picker for Game Options:
  * - Supports Cover ("grids"), Background ("heroes"), and Marquee Logo ("logos").
- * - Displays a live browsable SteamGridDB thumbnail gallery when the user has entered an API key
- *   (or a clean greyed-out "Enter SteamGridDB API token in Settings > Appearance" card when unset).
- * - Always offers "Choose photo from device" (system photo picker) and "Reset to automatic".
+ * - Offers 3 selectable scraper sources in a clean Switch segmented tab bar:
+ *     1. SteamGridDB (when API key is configured; shows a clean setup prompt when unset)
+ *     2. LaunchBox DB (free, no API key required — covers, fanart backgrounds, clear logos)
+ *     3. Steam & Web (free, no API key required — Steam Store CDN heroes/covers/screenshots & Wikimedia logos)
+ * - Always offers "Choose photo from device" and "Reset to auto".
  */
 final class ArtworkPickerDialog {
     private ArtworkPickerDialog() {}
@@ -53,6 +55,15 @@ final class ArtworkPickerDialog {
         }
     }
 
+    private enum Source {
+        SGDB("SteamGridDB"),
+        LAUNCHBOX("LaunchBox DB"),
+        STEAM_WEB("Steam & Web");
+
+        final String label;
+        Source(String label) { this.label = label; }
+    }
+
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final ExecutorService IO = Executors.newFixedThreadPool(4, r -> {
         Thread t = new Thread(r, "prism-art-picker");
@@ -64,25 +75,25 @@ final class ArtworkPickerDialog {
     static void open(Activity a, String titleId, String gameName, Kind kind,
                      Runnable onPickDevice, Runnable onReset, Runnable onApplied) {
         if (a == null || a.isFinishing() || a.isDestroyed()) return;
-        boolean dark = OnyxTheme.dark(a);
-        int bgSurf = dark ? 0xFF2D2D2D : 0xFFEBEBEB;
-        int cardBg = dark ? 0xFF3A3A3A : 0xFFFFFFFF;
-        int ink = dark ? 0xFFF7F7F7 : 0xFF222222;
-        int quiet = dark ? 0xFFB0B4BC : 0xFF646870;
-        int accent = OnyxTheme.focusBase(a);
-        int hairline = dark ? 0xFF535353 : 0xFFD0D0D0;
-        String apiKey = PeanutsPrefs.steamGridDbKey(a);
-        boolean hasKey = !apiKey.isEmpty();
+        final boolean dark = OnyxTheme.dark(a);
+        final int cardBg = dark ? 0xFF3A3A3A : 0xFFFFFFFF;
+        final int ink = dark ? 0xFFF7F7F7 : 0xFF222222;
+        final int quiet = dark ? 0xFFB0B4BC : 0xFF646870;
+        final int accent = OnyxTheme.focusBase(a);
+        final int hairline = dark ? 0xFF535353 : 0xFFD0D0D0;
+        final String apiKey = PeanutsPrefs.steamGridDbKey(a);
+        final boolean hasKey = !apiKey.isEmpty();
+        final boolean isSwitch2 = titleId != null && titleId.trim().toUpperCase(Locale.ROOT).startsWith("04");
 
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(PUi.dp(a, 18), PUi.dp(a, 10), PUi.dp(a, 18), PUi.dp(a, 10));
 
-        // Top action row: Choose from device photos + Reset to automatic (always enabled & controller focusable)
+        final AlertDialog[] dlgRef = new AlertDialog[1];
+
+        // 1. Top action row: Choose from device photos + Reset to automatic
         LinearLayout actions = PUi.row(a);
         actions.setGravity(Gravity.CENTER_VERTICAL);
-
-        final AlertDialog[] dlgRef = new AlertDialog[1];
 
         TextView pickBtn = actionChip(a, "Choose photo from device", accent, dark, true, () -> {
             OnyxSounds.playClick(a);
@@ -107,98 +118,170 @@ final class ArtworkPickerDialog {
         View div = new View(a);
         div.setBackgroundColor(hairline);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, PUi.dp(a, 1)));
-        dlp.topMargin = PUi.dp(a, 14);
-        dlp.bottomMargin = PUi.dp(a, 12);
+        dlp.topMargin = PUi.dp(a, 12);
+        dlp.bottomMargin = PUi.dp(a, 10);
         root.addView(div, dlp);
 
-        // SteamGridDB section header
-        TextView sgHead = new TextView(a);
-        sgHead.setText("SteamGridDB · " + kind.title);
-        sgHead.setTypeface(android.graphics.Typeface.create(OnyxTheme.switchFont(a), android.graphics.Typeface.BOLD));
-        sgHead.setTextSize(13.5f);
-        sgHead.setTextColor(hasKey ? ink : quiet);
-        root.addView(sgHead, PUi.fill());
+        // 2. Multi-source Switch-styled scraper tab bar (SteamGridDB | LaunchBox DB | Steam & Web)
+        LinearLayout sourceBar = PUi.row(a);
+        sourceBar.setGravity(Gravity.CENTER_VERTICAL);
+        final Source[] sources = Source.values();
+        final TextView[] tabViews = new TextView[sources.length];
+        final Source[] activeSource = { hasKey ? Source.SGDB : Source.LAUNCHBOX };
+        final int[] loadGen = { 0 };
+        final boolean[] closed = { false };
 
-        if (!hasKey) {
-            // Greyed-out disabled card prompting user to enter SteamGridDB API token
-            LinearLayout locked = new LinearLayout(a);
-            locked.setOrientation(LinearLayout.VERTICAL);
-            locked.setPadding(PUi.dp(a, 16), PUi.dp(a, 16), PUi.dp(a, 16), PUi.dp(a, 16));
-            GradientDrawable lbg = new GradientDrawable();
-            lbg.setColor(cardBg);
-            lbg.setCornerRadius(PUi.dp(a, 8));
-            lbg.setStroke(Math.max(1, PUi.dp(a, 1)), hairline);
-            locked.setBackground(lbg);
-            locked.setAlpha(0.55f);
+        // Content area below tabs
+        TextView status = new TextView(a);
+        status.setTypeface(OnyxTheme.switchFont(a));
+        status.setTextSize(12.5f);
+        status.setTextColor(quiet);
 
-            TextView lTitle = new TextView(a);
-            lTitle.setText("Enter SteamGridDB API token to scrape " + kind.title.toLowerCase(java.util.Locale.ROOT));
-            lTitle.setTypeface(android.graphics.Typeface.create(OnyxTheme.switchFont(a), android.graphics.Typeface.BOLD));
-            lTitle.setTextSize(14f);
-            lTitle.setTextColor(ink);
-            locked.addView(lTitle, PUi.fill());
+        ProgressBar spin = new ProgressBar(a);
+        LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(PUi.dp(a, 28), PUi.dp(a, 28));
+        spLp.gravity = Gravity.CENTER_HORIZONTAL;
+        spLp.topMargin = PUi.dp(a, 14);
+        spLp.bottomMargin = PUi.dp(a, 14);
 
-            TextView lSub = new TextView(a);
-            lSub.setText("Add your free API key in Settings › Appearance › SteamGridDB API key to browse and pick high-res covers, textless backgrounds, and transparent logos right here.");
-            lSub.setTypeface(OnyxTheme.switchFont(a));
-            lSub.setTextSize(12.5f);
-            lSub.setTextColor(quiet);
-            lSub.setLineSpacing(0f, 1.25f);
-            PUi.add(locked, lSub, 6);
+        // Greyed-out SteamGridDB key prompt (only shown when SteamGridDB tab is selected without a key)
+        LinearLayout locked = new LinearLayout(a);
+        locked.setOrientation(LinearLayout.VERTICAL);
+        locked.setPadding(PUi.dp(a, 16), PUi.dp(a, 16), PUi.dp(a, 16), PUi.dp(a, 16));
+        GradientDrawable lbg = new GradientDrawable();
+        lbg.setColor(cardBg);
+        lbg.setCornerRadius(PUi.dp(a, 8));
+        lbg.setStroke(Math.max(1, PUi.dp(a, 1)), hairline);
+        locked.setBackground(lbg);
+        locked.setAlpha(0.72f);
 
-            LinearLayout.LayoutParams llp = PUi.fill();
-            llp.topMargin = PUi.dp(a, 10);
-            root.addView(locked, llp);
-        } else {
-            // Live browsable SteamGridDB gallery grid (100% D-pad navigable)
-            TextView status = new TextView(a);
-            status.setText("Searching SteamGridDB for \"" + gameName + "\"\u2026");
-            status.setTypeface(OnyxTheme.switchFont(a));
-            status.setTextSize(12.5f);
-            status.setTextColor(quiet);
-            PUi.add(root, status, 6);
+        TextView lTitle = new TextView(a);
+        lTitle.setText("Enter SteamGridDB API token to browse SteamGridDB");
+        lTitle.setTypeface(android.graphics.Typeface.create(OnyxTheme.switchFont(a), android.graphics.Typeface.BOLD));
+        lTitle.setTextSize(14f);
+        lTitle.setTextColor(ink);
+        locked.addView(lTitle, PUi.fill());
 
-            ProgressBar spin = new ProgressBar(a);
-            LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(PUi.dp(a, 28), PUi.dp(a, 28));
-            spLp.gravity = Gravity.CENTER_HORIZONTAL;
-            spLp.topMargin = PUi.dp(a, 12);
-            spLp.bottomMargin = PUi.dp(a, 12);
-            root.addView(spin, spLp);
+        TextView lSub = new TextView(a);
+        lSub.setText("Add your free key in Settings › Appearance › SteamGridDB API key, or switch to LaunchBox DB or Steam & Web above to scrape for free right now.");
+        lSub.setTypeface(OnyxTheme.switchFont(a));
+        lSub.setTextSize(12.5f);
+        lSub.setTextColor(quiet);
+        lSub.setLineSpacing(0f, 1.25f);
+        PUi.add(locked, lSub, 6);
+        locked.setVisibility(View.GONE);
 
-            ScrollView galleryScroll = new ScrollView(a);
-            galleryScroll.setVerticalScrollBarEnabled(true);
-            GridLayout grid = new GridLayout(a);
-            grid.setColumnCount(kind.cols);
-            grid.setUseDefaultMargins(false);
-            galleryScroll.addView(grid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 290));
-            glp.topMargin = PUi.dp(a, 8);
+        ScrollView galleryScroll = new ScrollView(a);
+        galleryScroll.setVerticalScrollBarEnabled(true);
+        GridLayout grid = new GridLayout(a);
+        grid.setColumnCount(kind.cols);
+        grid.setUseDefaultMargins(false);
+        galleryScroll.addView(grid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 275));
+        glp.topMargin = PUi.dp(a, 8);
+        galleryScroll.setVisibility(View.GONE);
+
+        final Runnable[] loadSourceRef = new Runnable[1];
+
+        Runnable styleTabs = () -> {
+            int onAcc = OnyxTheme.onAccent(a);
+            int bright = OnyxTheme.focusBright(a);
+            for (int i = 0; i < sources.length; i++) {
+                boolean sel = sources[i] == activeSource[0];
+                TextView tv = tabViews[i];
+                tv.setSelected(sel);
+                tv.setTextColor(sel ? onAcc : (i == 0 && !hasKey ? quiet : ink));
+
+                GradientDrawable norm = new GradientDrawable();
+                norm.setColor(sel ? accent : cardBg);
+                norm.setCornerRadius(PUi.dp(a, 6));
+                norm.setStroke(Math.max(1, PUi.dp(a, 1)), sel ? accent : hairline);
+
+                GradientDrawable foc = new GradientDrawable();
+                foc.setColor(sel ? accent : cardBg);
+                foc.setCornerRadius(PUi.dp(a, 6));
+                foc.setStroke(PUi.dp(a, 2.5f), sel ? bright : accent);
+
+                StateListDrawable sld = new StateListDrawable();
+                sld.addState(new int[]{android.R.attr.state_focused}, foc);
+                sld.addState(new int[]{android.R.attr.state_pressed}, foc);
+                sld.addState(new int[]{}, norm);
+                tv.setBackground(sld);
+            }
+        };
+
+        for (int i = 0; i < sources.length; i++) {
+            final Source src = sources[i];
+            TextView tv = new TextView(a);
+            tv.setText(src.label);
+            tv.setTypeface(android.graphics.Typeface.create(OnyxTheme.switchFont(a), android.graphics.Typeface.BOLD));
+            tv.setTextSize(12.5f);
+            tv.setGravity(Gravity.CENTER);
+            tv.setSingleLine(true);
+            tv.setPadding(PUi.dp(a, 8), PUi.dp(a, 9), PUi.dp(a, 8), PUi.dp(a, 9));
+            tv.setFocusable(true);
+            tv.setClickable(true);
+            tv.setOnFocusChangeListener((v, has) -> { if (has) OnyxSounds.playNav(a); });
+            tv.setOnClickListener(v -> {
+                OnyxSounds.playClick(a);
+                if (activeSource[0] == src) return;
+                activeSource[0] = src;
+                styleTabs.run();
+                loadSourceRef[0].run();
+            });
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) tlp.setMarginStart(PUi.dp(a, 6));
+            sourceBar.addView(tv, tlp);
+            tabViews[i] = tv;
+        }
+        styleTabs.run();
+        root.addView(sourceBar, PUi.fill());
+        PUi.add(root, status, 10);
+        root.addView(spin, spLp);
+        LinearLayout.LayoutParams llp = PUi.fill();
+        llp.topMargin = PUi.dp(a, 8);
+        root.addView(locked, llp);
+        root.addView(galleryScroll, glp);
+
+        loadSourceRef[0] = () -> {
+            final int gen = ++loadGen[0];
+            final Source src = activeSource[0];
+            grid.removeAllViews();
+            galleryScroll.scrollTo(0, 0);
             galleryScroll.setVisibility(View.GONE);
-            root.addView(galleryScroll, glp);
+            locked.setVisibility(View.GONE);
 
-            final boolean[] closed = {false};
+            if (src == Source.SGDB && !hasKey) {
+                spin.setVisibility(View.GONE);
+                status.setText("SteamGridDB requires a free API key. LaunchBox DB and Steam & Web work without a key.");
+                locked.setVisibility(View.VISIBLE);
+                return;
+            }
 
-            AlertDialog d = new Sheet(a)
-                    .setTitle(kind.title + " · " + gameName)
-                    .setView(root)
-                    .setNegativeButton("Close", null)
-                    .create();
-            d.setOnDismissListener(x -> closed[0] = true);
-            dlgRef[0] = d;
-            d.show();
-            OnyxTheme.styleDialog(d);
-            pickBtn.post(pickBtn::requestFocus);
+            spin.setVisibility(View.VISIBLE);
+            status.setText("Searching " + src.label + " for \"" + gameName + "\"\u2026");
 
             IO.execute(() -> {
-                List<LaunchArt.SgdbItem> items = LaunchArt.searchSteamGridDbGallery(gameName, kind.sgdbKind, apiKey);
+                List<LaunchArt.SgdbItem> items;
+                if (src == Source.SGDB) {
+                    items = LaunchArt.searchSteamGridDbGallery(gameName, kind.sgdbKind, apiKey);
+                } else if (src == Source.LAUNCHBOX) {
+                    items = LaunchArt.searchLaunchBoxGallery(gameName, kind.sgdbKind, isSwitch2);
+                } else {
+                    items = LaunchArt.searchSteamWebGallery(gameName, kind.sgdbKind);
+                }
                 UI.post(() -> {
-                    if (closed[0] || !d.isShowing()) return;
+                    AlertDialog d = dlgRef[0];
+                    if (closed[0] || gen != loadGen[0] || d == null || !d.isShowing()) return;
                     spin.setVisibility(View.GONE);
                     if (items.isEmpty()) {
-                        status.setText("No SteamGridDB " + kind.title.toLowerCase(java.util.Locale.ROOT) + " found for \"" + gameName + "\". You can still choose a photo from your device above.");
+                        String alt = src == Source.SGDB ? "LaunchBox DB or Steam & Web"
+                                : src == Source.LAUNCHBOX ? "Steam & Web" + (hasKey ? " or SteamGridDB" : "")
+                                : "LaunchBox DB" + (hasKey ? " or SteamGridDB" : "");
+                        status.setText("No " + src.label + " " + kind.title.toLowerCase(Locale.ROOT)
+                                + " found for \"" + gameName + "\". Try " + alt + " above, or pick a device photo.");
                         return;
                     }
-                    status.setText("Select an image (A to apply, D-pad to browse · " + items.size() + " found):");
+                    status.setText(src.label + " · " + items.size() + " found (press A to apply, D-pad to browse):");
                     galleryScroll.setVisibility(View.VISIBLE);
                     int availW = Math.max(PUi.dp(a, 320), root.getWidth() - PUi.dp(a, 36));
                     int gap = PUi.dp(a, 8);
@@ -212,6 +295,7 @@ final class ArtworkPickerDialog {
                         cell.setFocusableInTouchMode(false);
                         cell.setClickable(true);
                         int cellBg = kind == Kind.LOGO ? (dark ? 0xFF1A1D22 : 0xFF282C34) : cardBg;
+
                         GradientDrawable normBg = new GradientDrawable();
                         normBg.setColor(cellBg);
                         normBg.setCornerRadius(PUi.dp(a, 6));
@@ -243,7 +327,7 @@ final class ArtworkPickerDialog {
                         });
                         cell.setOnClickListener(v -> {
                             OnyxSounds.playClick(a);
-                            status.setText("Downloading & applying full-res " + kind.title.toLowerCase(java.util.Locale.ROOT) + "\u2026");
+                            status.setText("Downloading & applying full-res " + kind.title.toLowerCase(Locale.ROOT) + "\u2026");
                             spin.setVisibility(View.VISIBLE);
                             cell.setEnabled(false);
                             IO.execute(() -> {
@@ -272,7 +356,7 @@ final class ArtworkPickerDialog {
                         final String thumb = item.thumbUrl;
                         IO.execute(() -> {
                             byte[] raw = LaunchArt.downloadPublic(thumb);
-                            if (raw == null || closed[0]) return;
+                            if (raw == null || closed[0] || gen != loadGen[0]) return;
                             BitmapFactory.Options o = new BitmapFactory.Options();
                             o.inJustDecodeBounds = true;
                             BitmapFactory.decodeByteArray(raw, 0, raw.length, o);
@@ -283,27 +367,30 @@ final class ArtworkPickerDialog {
                             Bitmap bm = BitmapFactory.decodeByteArray(raw, 0, raw.length, o);
                             if (bm != null) {
                                 UI.post(() -> {
-                                    if (!closed[0]) iv.setImageBitmap(bm);
+                                    if (!closed[0] && gen == loadGen[0]) iv.setImageBitmap(bm);
                                     else bm.recycle();
                                 });
                             }
                         });
                     }
-                    if (grid.getChildCount() > 0) grid.getChildAt(0).post(() -> grid.getChildAt(0).requestFocus());
+                    if (grid.getChildCount() > 0 && !sourceBar.hasFocus()) {
+                        grid.getChildAt(0).post(() -> grid.getChildAt(0).requestFocus());
+                    }
                 });
             });
-            return;
-        }
+        };
 
         AlertDialog d = new Sheet(a)
                 .setTitle(kind.title + " · " + gameName)
                 .setView(root)
                 .setNegativeButton("Close", null)
                 .create();
+        d.setOnDismissListener(x -> closed[0] = true);
         dlgRef[0] = d;
         d.show();
         OnyxTheme.styleDialog(d);
-        pickBtn.post(pickBtn::requestFocus);
+        tabViews[hasKey ? 0 : 1].post(() -> tabViews[hasKey ? 0 : 1].requestFocus());
+        loadSourceRef[0].run();
     }
 
     private static boolean applyFromUrl(Activity a, String titleId, Kind kind, String url) {
