@@ -2,11 +2,11 @@
   <img src="docs/assets/prism-native-logo.png" alt="Prism Native" width="460" />
 </p>
 
-# Supported Games — Prism Native
+# Supported Games â€” Prism Native
 
-Prism Native supports **316 titles** out of the box: **263 Gen 1 (Switch) titles** and **53 Gen 2 (Switch 2) titles**. No game files, keys, firmware, or shader libraries are included — Prism Native only runs legally dumped backups of games you own from your own console.
+Prism Native supports **317 titles** out of the box: **264 Gen 1 (Switch) titles** and **53 Gen 2 (Switch 2) titles**. No game files, keys, firmware, or shader libraries are included â€” Prism Native only runs legally dumped backups of games you own from your own console.
 
-> [← Back to README](README.md) · [Gen 2 / Switch 2 (53)](#switch-2-titles-53) · [Gen 1 / Switch (263)](#switch-titles-263)
+> [â† Back to README](README.md) Â· [Gen 2 / Switch 2 (53)](#switch-2-titles-53) Â· [Gen 1 / Switch (264)](#switch-titles-264)
 
 ---
 
@@ -72,7 +72,7 @@ Switch 2 titles run on the bundled `libnxhost_s2.so` dual-engine. Titles marked 
 
 ---
 
-## Switch Titles (263)
+## Switch Titles (264)
 
 Switch titles run on the unified `libnxhost.so` host with pre-mapped shader tables and full on-device building.
 
@@ -322,6 +322,7 @@ Switch titles run on the unified `libnxhost.so` host with pre-mapped shader tabl
 | TRIANGLE STRATEGY | `0100CC80140F8000` | 1.1.1 (v262144) |
 | TUNIC | `0100DA801624E000` | 1.0.3 (v196608) |
 | Twelve Minutes | `0100CD701434C000` | Base game (v0) |
+| UnderMine | `01000B3012F3A000` | 1.2.0.0 (v327680) |
 | Unicorn Overlord | `010069401ADB8000` | 1.05 (v262144) |
 | Unravel Two | `0100E5D00CC0C000` | 1.0.1 (v65536) |
 | Untitled Goose Game | `010082400BCC6000` | v458752 |
