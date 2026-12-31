@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Monolith's 60 GB allocator wrapper in main, found by its structure without a build ID:
 patch_nso.py places observation gate OBS_MONOLITH_REGION on its 60 GB load (mov x0, #0xf00000000)
 so the host (dm/host/hle_svc.c "Monolith's 60 GB allocator") decides the container size at run

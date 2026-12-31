@@ -763,6 +763,7 @@ if (nxPackEngine == 'native') {
             include 'dm/peanuts/mods/*.py'   // PEANUTS: the shaders a files mod brings (mod_shaders.py, dev.peanuts.mods.ModShaders)
             include 'dm/tools/rewriter_equiv/*'   // earlier rewriter files of identical output: their pack keys still count (pack_android.py EQUIV, RewriteKey)
             include 'dm/tools/sdk_patches.tsv'   // the SDK cuts as data, which sdk_patches.py reads; the rewrite key hashes the module's rows of it (RewriteKey.sdkRows)
+            include 'peanuts-docs/reference/env_switches.tsv', 'peanuts-docs/reference/env_gates_retired.tsv'   // game.py baseline epochs (dm/tools/env_switches.py)
             nxGames.each { include nxKits == 'remote' ? "dm/games/$it/game.tsv" : "dm/games/$it/**" }   // the profile of each game the APK runs // PEANUTS: remote: its game.tsv only (PackCheck), the rest comes with its build kit
             // PEANUTS: the phone packer needs neither the development notes nor the host's prewarm seeds (assets/profiles or compiled into the host).
             exclude 'dm/games/*/README.md', 'dm/games/*/vk_prewarm.bin', 'dm/games/*/vk_programs.bin', 'dm/games/*/pc_build.tsv'   // PEANUTS: vk_programs.bin (the .programs asset, below)
@@ -783,8 +784,9 @@ if (nxPackEngine == 'native') {
         // Switch 2 (Asterwake 1.3.4) packer & shader tools under repo/s2/ (dispatched by scripts/pack_run.py when Chains.s2() is active)
         from(file('../../s2')) {
             into 's2'
-            include 'scripts/*.py', 'dm/tools/*.py', 'dm/tools/rewriter_equiv/*', 'dm/games/*.py', 'dm/gfx/nvn/*.h'
-            include 'dm/peanuts/reuse/*.py'
+            include 'scripts/*.py', 'dm/tools/*.py', 'dm/tools/rewriter_equiv/*', 'dm/games/*.py', 'dm/games/*.tsv', 'dm/gfx/nvn/*.h'
+            include 'dm/peanuts/**/*.py', 'dm/peanuts/profile/mod_memory.tsv'
+            exclude 'dm/peanuts/**/tests/**'
             s2Games.each { include "dm/games/$it/**" }
             exclude 'dm/games/*/README.md', 'dm/games/*/vk_prewarm.bin', 'dm/games/*/shader_edits*.bin', 'dm/games/*/pc_build.tsv'
             include 'dm/games/*/patches.py', 'dm/games/*/patches.tsv'

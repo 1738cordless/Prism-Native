@@ -54,7 +54,7 @@ public final class LaunchArt {
     private LaunchArt() {}
 
     private static final String TAG = "LaunchArt";
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.23";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) PrismNative/0.4.24";
     private static final String SGDB_API = "https://www.steamgriddb.com/api/v2";
     private static final long RETRY_PARTIAL_MS = 15L * 60L * 1000L;
     private static final long RETRY_COMPLETE_MS = 30L * 24L * 3600L * 1000L;
