@@ -1263,8 +1263,11 @@ public final class PackService extends Service {
                 argv = new String[] {upRomfs, upMain, new File(split, "pkg").getPath(),
                         new File(split, "shader_map.tsv").getPath(), new File(split, "shader_facts.tsv").getPath(), new File(split, "shader_pairs.tsv").getPath(),
                         new File(split, "pso_pairs.tsv").getPath()};
-                // PEANUTS begin: direct NSP/XCI add-ons for shader_split.py (joined by LIST_SEP '\u001f' so commas in paths stay intact)
-                if (dev.peanuts.build.NspDirect.isDirect(dump)) {
+                // PEANUTS begin: direct NSP/XCI add-ons for shader_split.py (joined by LIST_SEP '\u001f' so commas in paths stay intact).
+                // Switch 2 shader_split.py reads DM_SPLIT_DUMP instead and treats extra positional args as DLC + GLSLC captures.
+                if (Chains.s2()) {
+                    // Switch 2 uses DM_SPLIT_DUMP below; do not append --dump or positional AOC args
+                } else if (dev.peanuts.build.NspDirect.isDirect(dump)) {
                     List<String> aocPaths = dev.peanuts.build.NspDirect.pythonAocPaths(dump);
                     if (!aocPaths.isEmpty()) {
                         argv = java.util.Arrays.copyOf(argv, argv.length + 1);
@@ -1304,7 +1307,7 @@ public final class PackService extends Service {
                         new File(PackNative.repo(), "dm/games/" + j.titleId() + "/shader_map.tsv"), new File(split, "shader_map.tsv"));   // PEANUTS
                 if (absent != null) {
                     if (selected == null) selected = new java.util.ArrayList<>(new java.util.TreeSet<>(ShaderLibs.mapKeys(new File(PackNative.repo(), "dm/games/" + j.titleId() + "/shader_map.tsv"))));
-                    selected.removeAll(absent);
+                    selected.removeAll(new java.util.HashSet<>(absent));
                     // PEANUTS: the Vulkan builder also expands vertex/pixel pairs from the multi-version profile.
                     File excluded = new File(od, "absent-shaders.tsv");
                     Files.write(excluded.toPath(), absent, StandardCharsets.UTF_8);
@@ -1412,12 +1415,14 @@ public final class PackService extends Service {
         // through the linker (an app may not execute a file of its own storage) with the APK's libpython3.14.so on their library path: shader_split.py DM_SPLIT_WORKER, split_pool.py.
         // J=1 in env.txt puts the scan back in this process
         String pyLib = engine.simulated() ? null : ((dalvik.system.BaseDexClassLoader) getClassLoader()).findLibrary("python3.14");   // PEANUTS: …/base.apk!/lib/arm64-v8a/libpython3.14.so
-        PackEngine.setenv("J", s.equals("split") ? String.valueOf(pyLib == null ? 1 : shaderWorkers) : String.valueOf(workers));   // PEANUTS
-        if (s.equals("split")) Log.i(TAG, "split workers: libpython " + pyLib + ", J " + (pyLib == null ? 1 : shaderWorkers));   // PEANUTS
+        // Switch 2 shader_split.py uses ProcessPoolExecutor when J>1 (embedded Android Python has no _multiprocessing), so force J=1 in-process for S2 split
+        PackEngine.setenv("J", s.equals("split") ? (Chains.s2() || pyLib == null ? "1" : String.valueOf(shaderWorkers)) : String.valueOf(workers));   // PEANUTS
+        if (s.equals("split")) Log.i(TAG, "split workers: libpython " + pyLib + ", J " + (Chains.s2() || pyLib == null ? 1 : shaderWorkers));   // PEANUTS
         PackEngine.setenv("DM_SPLIT_WORKER", pyLib == null ? "" : "/system/bin/linker64 " + new File(PackNative.home(), "python/bin/nxpack_worker").getPath());   // PEANUTS
         PackEngine.setenv("PN_REWRITE_J", String.valueOf(pyLib == null ? 1 : mem.workers));   // PEANUTS: the rewrite's module in that worker, its x18 and spin phases on this many fast cores (pack_android.py pn_rewrite_worker, issue #120)
         PackEngine.setenv("LD_LIBRARY_PATH", pyLib == null ? "" : new File(pyLib).getParent());   // PEANUTS: read by the workers' linker only (this process's read it at its start)
         PackEngine.setenv("DM_SPLIT_RESUME", splitScan.getPath());   // the split's kept scan results (only shader_split.py reads it)
+        PackEngine.setenv("DM_SPLIT_DUMP", s.equals("split") ? dump.getPath() : "");   // Switch 2 shader_split.py: add-ons and Switch 2 Edition program 1 RomFS
         // a profile with a selected set: the split keeps the code of only those shaders (and their pixel shaders), as the shaders step builds only them; a full
         // package of Pokopia held 4.3 GB and its scan ran out of memory (peanuts-docs/reference/memory.md, A shader split that keeps every shader's code in memory)
         PackEngine.setenv("DM_SPLIT_SELECTED", s.equals("split") && selection(j) != null ? "1" : "0");
