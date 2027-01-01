@@ -1089,12 +1089,7 @@ public final class StatsView extends FrameLayout {
                     stylePrismRadio(c, (android.widget.RadioButton) ch, i > 0);
                 }
             }
-            rg.setOnCheckedChangeListener((group, checkedId) -> {
-                for (int i = 0; i < group.getChildCount(); i++) {
-                    View ch = group.getChildAt(i);
-                    if (ch instanceof android.widget.RadioButton) refreshPrismRadio(c, (android.widget.RadioButton) ch);
-                }
-            });
+            // Do NOT overwrite rg.setOnCheckedChangeListener: Lsfg.rows binds its live apply callback there.
         } else if (v instanceof android.widget.CheckBox) {
             android.widget.CheckBox cb = (android.widget.CheckBox) v;
             cb.setTextColor(text);
@@ -1134,15 +1129,15 @@ public final class StatsView extends FrameLayout {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         if (topGap) lp.topMargin = PUi.dp(c, 5);
         rb.setLayoutParams(lp);
-        refreshPrismRadio(c, rb);
-        rb.setOnCheckedChangeListener((btn, checked) -> refreshPrismRadio(c, rb));
-    }
-
-    private void refreshPrismRadio(Context c, android.widget.RadioButton rb) {
-        boolean on = rb.isChecked();
+        // Use StateListDrawable + ColorStateList so checked state updates visually without touching any OnCheckedChangeListener
+        android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
+        bg.addState(new int[] { android.R.attr.state_checked }, PUi.round(accent, PUi.dp(c, 8), accent, PUi.dp(c, 1)));
+        bg.addState(new int[0], PUi.round(cardBgCol, PUi.dp(c, 8), edge, PUi.dp(c, 1)));
+        rb.setBackground(bg);
         boolean en = rb.isEnabled();
-        rb.setBackground(PUi.round(on ? accent : cardBgCol, PUi.dp(c, 8), on ? accent : edge, PUi.dp(c, 1)));
-        rb.setTextColor(on ? onAccent : (en ? text : text2));
+        rb.setTextColor(new android.content.res.ColorStateList(
+                new int[][] { new int[] { android.R.attr.state_checked }, new int[0] },
+                new int[] { onAccent, en ? text : text2 }));
         rb.setAlpha(en ? 1f : 0.45f);
     }
 

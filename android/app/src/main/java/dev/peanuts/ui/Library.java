@@ -3064,10 +3064,9 @@ public final class Library {
     /** Every title's total play time (dev.peanuts.launch.PlayTime), read again at each render of the grid */
     private Map<String, dev.peanuts.launch.PlayLedger.Entry> playTimes = Collections.emptyMap();
 
-    /** The session a game's Stop left (dev.peanuts.launch.PlayTime.sessionNote), shown once */
+    /** Consumes any pending post-game session file silently without showing an Android notification/toast on exit. */
     private void sessionToast() {
-        String note = dev.peanuts.launch.PlayTime.sessionNote(a);
-        if (note != null) Toasts.makeText(a, note, Toast.LENGTH_LONG).show();
+        dev.peanuts.launch.PlayTime.sessionNote(a);
     }
 
     /** The bottom screen's card shows the focused game's total, read again after a game (playTimesAgain) */
